@@ -226,6 +226,13 @@ try {
   await cards.nth(2).waitFor()
   assert.equal(await page.locator('.avatar .ballot').count(), 16)
   assert.equal(await page.locator('.avatar .sign').count(), 2)
+  const cabinet = (await get(context.request)).room!
+  const allies = cabinet.game!.allies
+  assert.equal(await page.locator('.avatar .affiliation').count(), allies.length)
+  for (const ally of allies) {
+    const seat = seats.nth(cabinet.players.findIndex((p) => p.id === ally.id))
+    assert.equal(await seat.locator('.affiliation').innerText(), ally.role === 'hitler' ? '히틀' : '파시')
+  }
   const self = page.locator('.seat.self')
   assert(Math.abs((await center(self)).x - (await center(page.locator('.stage'))).x) < 1)
   assert.equal(

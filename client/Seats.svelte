@@ -20,6 +20,18 @@
   } = $props()
 
   let game = $derived(room.game)
+  const shortRoles = { liberal: '자유', fascist: '파시', hitler: '히틀' }
+  // Only use the server's viewer-specific allies and published party results.
+  let known = $derived.by(() => {
+    // This temporary map is rebuilt in full by the derived expression.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    const badges = new Map<string, keyof typeof shortRoles>()
+    if (game?.role && game.phase !== 'end') {
+      for (const entry of game.publicInvestigations) badges.set(entry.target, entry.party)
+      for (const ally of game.allies) badges.set(ally.id, ally.role)
+    }
+    return badges
+  })
   let manage = $derived(!game && me.id === room.host.id)
   let area: HTMLDivElement
   let positions = $derived(seats(room.count, game ? room.players.findIndex((p) => p.id === me.id) : -1))
@@ -147,6 +159,7 @@
     {@const voted = game?.phase === 'vote' && game.voted.includes(player.id)}
     {@const vote = game?.votes[player.id]}
     {@const role = game?.phase === 'end' ? game.roles[player.id] : null}
+    {@const badge = known.get(player.id)}
     {@const title = role && (game?.auditor === player.id ? '감찰관' : roles[role])}
     {@const held = drag?.from === i}
     {@const target = drag?.to === i && !held}
@@ -157,6 +170,7 @@
       class:held
       class:target
       class:selectable
+      aria-describedby={badge ? 'badge-' + player.id : undefined}
       class:faded={selecting && !selectable}
       class:manage
       aria-label={[
@@ -185,11 +199,16 @@
         moved = false
       }}
     >
-      <span class="avatar" class:badges={!!(role || president || chancellor || vote)}>
+      <span class="avatar" class:badges={!!(role || president || chancellor || vote)} class:known={!!badge}>
         {#if role}
           <span class="role {role}">{title}</span>
         {:else if president || chancellor || vote}
-          {#if vote}<img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />{/if}
+          {#if vote}<img
+              class="ballot"
+              class:withSign={president || chancellor}
+              src="./art/{vote}.png"
+              alt={vote === 'ja' ? '찬성' : '반대'}
+            />{/if}
           {#if president || chancellor}
             <span class="sign" class:president>{president ? '대통령' : '수상'}</span>
           {/if}
@@ -200,6 +219,7 @@
         {/if}
         {#if host && !game}<i class="host"><Icon name="boxicons:crown-filled" size={16} /></i>{/if}
         {#if voted}<i class="voted"><Icon name="lucide:check" size={13} /></i>{/if}
+        {#if badge}<i id={'badge-' + player.id} class="affiliation {badge}">{shortRoles[badge]}</i>{/if}
       </span>
       <span class="name"><PlayerName {player} compact /></span>
     </button>
@@ -362,7 +382,7 @@
     border-radius: 2px;
     outline: 1px solid #fbf7eaa6;
   }
-  .ballot:not(:only-child) {
+  .ballot.withSign {
     height: 62%;
   }
   .ballot + .sign {
@@ -382,6 +402,41 @@
     background: var(--ink);
     color: #ffbd82;
     border-color: var(--orange);
+  }
+  .affiliation {
+    bottom: -2px;
+    left: calc(50% + min(var(--diameter) * 0.24, 10px, 9.5cqw - 2em - 6px));
+    color: white;
+    background: var(--fas);
+    border-radius: 4px;
+    padding: 2px 3px;
+    font-size: clamp(9px, 2.6cqw, 11px);
+    line-height: 1;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 0 0 1px var(--paper);
+  }
+  .affiliation.liberal {
+    background: var(--teal);
+  }
+  .affiliation.hitler {
+    background: var(--ink);
+    color: #ffbd82;
+  }
+  .known .voted {
+    top: -8px;
+    bottom: auto;
+  }
+  .known.badges {
+    padding-right: 22px;
+  }
+  .known.badges .affiliation {
+    left: auto;
+    right: 0;
+  }
+  .known .sign {
+    font-size: clamp(9px, 2.8cqw, 12px);
+    padding: 1px 2px;
   }
   .held {
     cursor: grabbing;
@@ -442,8 +497,23 @@
     .badges .voted {
       bottom: 45%;
     }
-    .ballot:not(:only-child) {
+    .ballot.withSign {
       height: min(90%, 5.8cqw);
+    }
+    .known.badges {
+      gap: 1px;
+      padding-right: 20px;
+    }
+    .affiliation {
+      padding: 2px 1px;
+      font-size: 9px;
+    }
+    .known .sign {
+      font-size: 9px;
+      padding: 1px;
+    }
+    .known .ballot.withSign {
+      height: min(85%, 4.6cqw);
     }
     .ballot + .sign {
       font-size: clamp(9px, 3cqw, 12px);
