@@ -8,22 +8,29 @@
 </script>
 
 <div class="results">
-  <div class="banner" class:liberal role="status">
-    <img
-      src="./art/{liberal ? 'liberal' : game.reason === 'elected' ? 'hitler' : 'fascist'}-person.png"
-      alt=""
-    />
-    <div>
-      <h1>{liberal ? '자유당' : '파시스트'} 승리</h1>
-      <p>
-        {game.reason === 'elected'
-          ? '히틀러가 수상에 당선됐습니다'
-          : game.reason === 'executed'
-            ? '히틀러가 처형됐습니다'
-            : game.winner && policies[game.winner] + ' ' + game.policies[game.winner] + '개 시행'}
-      </p>
+  {#if game.reason === 'stopped'}
+    <div class="banner stopped" role="status">
+      <h1>게임 종료 · 역할 공개</h1>
+      <p>방장이 승패 없이 이번 판을 종료했습니다</p>
     </div>
-  </div>
+  {:else}
+    <div class="banner" class:liberal role="status">
+      <img
+        src="./art/{liberal ? 'liberal' : game.reason === 'elected' ? 'hitler' : 'fascist'}-person.png"
+        alt=""
+      />
+      <div>
+        <h1>{liberal ? '자유당' : '파시스트'} 승리</h1>
+        <p>
+          {game.reason === 'elected'
+            ? '히틀러가 수상에 당선됐습니다'
+            : game.reason === 'executed'
+              ? '히틀러가 처형됐습니다'
+              : game.winner && policies[game.winner] + ' ' + game.policies[game.winner] + '개 시행'}
+        </p>
+      </div>
+    </div>
+  {/if}
   {#if host}
     <button class="primary" disabled={$busy} onclick={() => send({ type: 'reset' })}>
       대기실로 돌아가기<Icon name="lucide:arrow-right" />
@@ -53,6 +60,9 @@
   }
   .banner.liberal {
     background: var(--teal);
+  }
+  .banner.stopped {
+    background: var(--dark);
   }
   .banner img {
     position: absolute;

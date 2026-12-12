@@ -78,16 +78,25 @@
   {#if g.phase === 'reveal' || g.phase === 'countdown'}
     {@render heading('lucide:mail', '비밀 역할을 확인하고 있어요')}
   {:else if g.phase === 'first' || g.phase === 'nominate' || g.phase === 'power'}
+    {#if g.phase === 'nominate' && g.round === 1 && g.firstPresident?.method === 'random'}
+      <div class="event drawn">
+        <Icon name="lucide:dices" size={17} />랜덤 추첨 · {who(g.firstPresident.id)} 대통령
+      </div>
+    {/if}
     {#if g.phase === 'power'}{@render powerHeading()}{/if}
     {#if g.phase === 'power' && g.countersign?.refused}
       <p class="red">
         수상이 서명을 거부했습니다. {president ? '다른 대상을 고르세요.' : '대통령이 다시 지목합니다.'}
       </p>
     {/if}
-    {#if selecting}
+    {#if selecting && g.phase === 'first'}
+      <p>첫 대통령을 직접 지목하려면 테이블에서 이름을 누르세요</p>
+      <button class="veto" disabled={$busy} onclick={() => send({ type: 'randomFirst' })}>
+        <Icon name="lucide:dices" size={21} />첫 대통령 랜덤 뽑기
+      </button>
+    {:else if selecting}
       <button class="choose" onclick={list}>
-        {#if g.phase === 'first'}첫 대통령을 선택하세요
-        {:else if g.phase === 'nominate'}수상 후보를 선택하세요
+        {#if g.phase === 'nominate'}수상 후보를 선택하세요
         {:else if g.power}{powerPrompt[g.power]}을 선택하세요{/if}
         <Icon name="lucide:chevron-right" size={18} />
       </button>
@@ -312,6 +321,10 @@
     display: flex;
     gap: 14px;
     justify-content: center;
+  }
+  .event.drawn {
+    color: var(--ink);
+    background: #ffd667;
   }
   .cards button {
     width: min(22vw, 9.5dvh, 88px);

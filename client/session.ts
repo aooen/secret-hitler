@@ -35,7 +35,7 @@ function update(snapshot: Snapshot, leave = false) {
     snapshot.room?.id === prev.room.id &&
     !snapshot.room.game
   ) {
-    flash('AI가 세션을 종료해 대기실로 돌아왔습니다.')
+    flash('게임이 종료되어 대기실로 돌아왔습니다.')
   }
   if (snapshot.room || prev?.me.id !== snapshot.me.id) editingName.set(false)
   lastSync = Date.now()

@@ -87,6 +87,7 @@ export function newGame(players: Player[], now: number, modes = defaultModes): G
     modes: { ...modes },
     publicInvestigations: [],
     roles: Object.fromEntries(players.map(({ id }, i) => [id, roles[i]])),
+    firstPresident: null,
     president: null,
     chancellor: null,
     dead: [],
@@ -155,7 +156,18 @@ function eligible(g: Game, players: Player[]): string[] {
   }
 }
 
-function finish(g: Game, side: Party, reason: NonNullable<GameView['reason']>) {
+export function stopGame(g: Game) {
+  check(g.phase !== 'end')
+  if (g.phase === 'vote') g.votes = {}
+  g.deadline = null
+  g.sealed = {}
+  g.proposed = null
+  g.winner = null
+  g.reason = 'stopped'
+  enter(g, 'end')
+}
+
+function finish(g: Game, side: Party, reason: 'policies' | 'elected' | 'executed') {
   g.winner = side
   g.reason = reason
   enter(g, 'end')
@@ -182,6 +194,7 @@ function policyRecord(g: Game, party: Party): PolicyRecord {
 export function restoreGame(json: string): Game {
   const g: Game = JSON.parse(json)
   g.modes = { ...defaultModes, ...g.modes }
+  g.firstPresident ??= null
   g.publicInvestigations ??= []
   g.auditor ??= null
   g.auditReports ??= []
@@ -322,6 +335,11 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
   const president = g.president === actorId
   const chancellor = g.chancellor === actorId
   switch (action.type) {
+    case 'randomFirst':
+      check(g.phase === 'first' && hostId === actorId)
+      g.president = players[randomInt(players.length)].id
+      g.firstPresident = { id: g.president, method: 'random' }
+      return enter(g, 'nominate')
     case 'report': {
       check(g.phase === 'minutes' && (president || chancellor) && !Object.hasOwn(g.sealed, actorId))
       check(Number.isInteger(action.liberal) && action.liberal >= 0 && action.liberal <= (president ? 3 : 2))
@@ -373,6 +391,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       check(eligible(g, players).includes(action.target), '선택할 수 없는 대상이에요.')
       if (action.type === 'first') {
         g.president = action.target
+        g.firstPresident = { id: g.president, method: 'manual' }
         return enter(g, 'nominate')
       }
       if (action.type === 'nominate') {
@@ -487,6 +506,7 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
         : null,
     modes: { ...g.modes },
     publicInvestigations: g.publicInvestigations.map((entry) => ({ ...entry })),
+    firstPresident: g.firstPresident,
     president: g.president,
     chancellor: g.chancellor,
     dead: [...g.dead],

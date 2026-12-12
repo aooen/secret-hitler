@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { Modes, Player, RequestBody, RoomInfo, Snapshot } from '../shared/types'
 import { defaultModes } from '../shared/modes'
-import { act, advance, newGame, restoreGame, viewGame, type Game } from './game'
+import { act, advance, newGame, restoreGame, stopGame, viewGame, type Game } from './game'
 
 type Member = Player & { roomId: string | null }
 type PlayerRow = { id: string; name: string; isAI: number }
@@ -122,6 +122,7 @@ function parseRequest(input: unknown): RequestBody {
     case 'leave':
     case 'start':
     case 'reset':
+    case 'randomFirst':
       break
     default:
       throw new RequestError('알 수 없는 요청입니다.', 400)
@@ -411,8 +412,13 @@ export class Store {
       check(body.gameId === game.id && body.step === game.step, stale, 409)
       switch (a.type) {
         case 'reset':
-          check(isHost && game.phase === 'end', '게임 종료 후 방장만 대기실로 돌아갈 수 있습니다.', 403)
-          room.game = null
+          check(
+            isHost && (game.phase === 'end' || a.confirmed === true),
+            '게임 중에는 방장의 종료 확인이 필요합니다.',
+            403,
+          )
+          if (game.phase === 'end') room.game = null
+          else stopGame(game)
           break
         case 'name':
         case 'create':

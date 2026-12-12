@@ -9,6 +9,13 @@
   let timeout: ReturnType<typeof setTimeout>
   function describe(g: GameView) {
     const name = (id: string | null) => players.find((p) => p.id === id)?.name
+    if (g.round === 1 && g.phase === 'nominate' && g.firstPresident?.method === 'random')
+      return {
+        title: '첫 대통령 랜덤 추첨',
+        sub: name(g.firstPresident.id) + ' 님이 뽑혔습니다',
+        icon: 'lucide:dices',
+        style: 'drawn',
+      }
     const votes = g.tally ? '찬성 ' + g.tally.ja + '표  ·  반대 ' + g.tally.nein + '표' : ''
     if (g.phase === 'president')
       return { title: '정부 성립', sub: votes, icon: 'lucide:landmark', style: 'elected' }
@@ -118,7 +125,8 @@
   .liberal {
     --bg: var(--teal);
   }
-  .vetoed {
+  .vetoed,
+  .drawn {
     --bg: #ffd667;
     --fg: var(--ink);
   }

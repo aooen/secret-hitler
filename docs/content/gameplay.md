@@ -29,3 +29,7 @@ At three steps, the top policy is enacted automatically without granting a presi
 ## Optional rules
 
 The host can combine balance modes in the waiting room. Read each mode’s description before starting. All are off by default and cannot change during play.
+
+## Host controls
+
+The host can draw the first President at random or choose one manually. To stop early, open the player list and confirm the end of the game. Everyone’s role is revealed without a winner. Returning to the waiting room preserves seats and mode settings.

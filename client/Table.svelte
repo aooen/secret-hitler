@@ -23,9 +23,9 @@
   let selecting = $derived(
     !!g && ((g.phase === 'first' && host) || ((g.phase === 'nominate' || g.phase === 'power') && acting)),
   )
-  let modal = $state<'leave' | 'start' | 'list' | 'player' | 'kick' | 'target' | 'modes' | 'audit' | null>(
-    null,
-  )
+  let modal = $state<
+    'leave' | 'start' | 'list' | 'player' | 'kick' | 'target' | 'modes' | 'audit' | 'stop' | null
+  >(null)
   let activeModes = $derived(modes.filter((m) => room.modes[m.key]))
   let selected = $state<Player | null>(null)
   let openRole = $state(false)
@@ -201,11 +201,30 @@
       </button>
     </div>
   </Modal>
+{:else if modal === 'stop' && host && g && g.phase !== 'end'}
+  <Modal title="게임을 끝낼까요?" close={() => (modal = 'list')}>
+    <p class="mb-5 font-semibold">
+      승패 없이 이번 판을 끝내고 모두의 역할을 공개합니다. 공개 후에는 이어서 할 수 없어요.
+    </p>
+    <div class="flex gap-3">
+      <button class="secondary" onclick={() => (modal = 'list')}>취소</button>
+      <button class="danger" disabled={$busy} onclick={() => send({ type: 'reset', confirmed: true })}>
+        게임 끝내기
+      </button>
+    </div>
+  </Modal>
 {:else if modal === 'list'}
   <Modal
     title={g?.phase === 'end' ? '역할 공개' : selecting ? prompt + ' 선택' : '참가자 ' + room.count + '명'}
     {close}
   >
+    {#if g?.firstPresident?.method === 'random'}
+      <p class="mb-2 flex items-center gap-2 rounded-lg bg-[#ffd667] p-2 text-sm font-bold">
+        <Icon name="lucide:dices" size={17} />첫 대통령 랜덤 추첨 · {room.players.find(
+          (p) => p.id === g?.firstPresident?.id,
+        )?.name}
+      </p>
+    {/if}
     {#if g?.modes.secretBallot && g.tally && g.phase !== 'end'}
       <p class="mb-2 text-sm font-semibold">비밀 투표 · 찬성 {g.tally.ja}표 · 반대 {g.tally.nein}표</p>
     {/if}
@@ -253,6 +272,11 @@
         </button>
       {/each}
     </div>
+    {#if host && g && g.phase !== 'end'}
+      <button class="danger mt-4" disabled={$busy} onclick={() => (modal = 'stop')}>
+        게임 끝내고 역할 공개
+      </button>
+    {/if}
   </Modal>
 {:else if modal === 'target' && g && selected}
   <Modal title={prompt + ' 확인'} {close}>

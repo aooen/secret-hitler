@@ -51,6 +51,7 @@ export interface GameView {
   deadline: number | null // server time, only countdown & reveal
   round: number
   president: string | null
+  firstPresident: { id: string; method: 'random' | 'manual' } | null
   nextPresident: Player | null
   presidentOrder: Player[] // from next turn, including any appointed special president
   chancellor: string | null
@@ -78,11 +79,12 @@ export interface GameView {
   enacted: Party | null // this round
   chaos: boolean
   winner: Party | null
-  reason: 'policies' | 'elected' | 'executed' | null
+  reason: 'policies' | 'elected' | 'executed' | 'stopped' | null
   roles: Record<string, Role> // empty until game end
 }
 
 export type GameAction =
+  | { type: 'randomFirst' }
   | { type: 'report'; liberal: number }
   | { type: 'countersign'; approve: boolean }
   | { type: 'inquiry'; request: boolean }
@@ -100,7 +102,8 @@ export type Action =
   | { type: 'kick'; target: string }
   | { type: 'reorder'; order: string[] }
   | { type: 'modes'; modes: Partial<Modes> }
-  | { type: 'leave' | 'start' | 'reset' }
+  | { type: 'leave' | 'start' }
+  | { type: 'reset'; confirmed?: boolean }
 
 export type RequestBody = {
   key: string

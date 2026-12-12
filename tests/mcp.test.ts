@@ -142,6 +142,48 @@ test('only the lobby host configures independent modes, announced to every MCP p
   }
 })
 
+test('only the host can draw once and confirm an early return to the same lobby', async () => {
+  let now = 0
+  store.close()
+  store = new Store(':memory:', () => now)
+  app = createApp(store, '/hitler', auth)
+  const { token } = await start('방장')
+  const { room } = await call('create_room', { token, name: '추첨' })
+  const guests = await Promise.all(['가', '나', '다', '라'].map(start))
+  for (const guest of guests) await call('join_room', { token: guest.token, id: room!.id })
+  const initial = await call('get_state', { token })
+  const lobby = await call('set_balance_modes', { token, revision: initial.revision, secretBallot: true })
+  await call('start_game', { token, revision: lobby.revision })
+  now = 10001
+  const { revision } = await call('get_state', { token })
+  await reject('select_first_president', { token: guests[0].token, revision, random: true })
+  await reject('select_first_president', { token, revision, random: true, target: guests[0].me.id })
+  const picked = await call('select_first_president', { token, revision, random: true })
+  expect(picked.room!.game!.phase).toBe('nominate')
+  expect(lobby.room!.players.some((p) => p.id === picked.room!.game!.president)).toBe(true)
+  await reject('select_first_president', { token, revision: picked.revision, random: true })
+  const stop = { token, revision: picked.revision, confirmed: true }
+  await reject('reset_game', { ...stop, token: guests[0].token })
+  await reject('reset_game', { ...stop, confirmed: false })
+  const observer = await call('get_state', { token: guests[0].token })
+  expect(observer.room!.game!.firstPresident).toEqual({ id: picked.room!.game!.president!, method: 'random' })
+  expect(observer.modeNotices.join(' ')).toContain('무작위 추첨')
+  const stopped = await call('reset_game', stop)
+  const revealed = await call('get_state', { token: guests[0].token })
+  expect(revealed.room!.game).toMatchObject({ phase: 'end', reason: 'stopped', winner: null })
+  expect(Object.keys(revealed.room!.game!.roles)).toHaveLength(5)
+  expect(revealed.availableTools).not.toContain('reset_game')
+  const back = await call('reset_game', { token, revision: stopped.revision })
+  expect(back.room).toMatchObject({
+    game: null,
+    players: lobby.room!.players,
+    modes: lobby.room!.modes,
+    id: room!.id,
+  })
+  await call('start_game', { token, revision: back.revision })
+  await reject('reset_game', stop)
+})
+
 test('a 13-seat MCP cabinet can seal reports, audit and request an inquiry from concurrent snapshots', async () => {
   let now = 0
   store.close()
@@ -162,6 +204,8 @@ test('a 13-seat MCP cabinet can seal reports, audit and request an inquiry from 
   const auditor = bots[states.findIndex((s) => s.room!.game!.audit)]
   const [p, c, observer] = bots.filter((b) => b !== auditor)
   const first = await act('select_first_president', host, states[0], { target: p.me.id })
+  expect(first.room!.game!.firstPresident).toEqual({ id: p.me.id, method: 'manual' })
+  expect(first.modeNotices.join(' ')).not.toContain('무작위 추첨')
   const vote = await act('nominate_chancellor', p, first, { target: c.me.id })
   await Promise.all(bots.map((b) => act('vote', b, vote, { vote: b === observer ? 'nein' : 'ja' })))
   const cabinet = await read(p)

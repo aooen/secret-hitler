@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { act, advance, GameError, newGame, restoreGame, viewGame } from '../server/game'
+import { act, advance, GameError, newGame, restoreGame, stopGame, viewGame } from '../server/game'
 import { distribution, needsConfirmation } from '../shared/rules'
 import { defaultModes } from '../shared/modes'
 import type { GameAction, Party } from '../shared/types'
@@ -10,6 +10,29 @@ function seats(count: number) {
     return { id, name: id.toUpperCase() }
   })
 }
+
+test('stopping a partial ballot reveals roles without votes or a winner, even after reload', () => {
+  const { g, first, send } = table()
+  first()
+  send('a', { type: 'nominate', target: 'b' })
+  send('a', { type: 'vote', vote: 'ja' })
+  stopGame(g)
+  const restored = restoreGame(JSON.stringify(g))
+  const view = viewGame(restored, seats(6), 'b')
+  expect(view).toMatchObject({
+    phase: 'end',
+    reason: 'stopped',
+    winner: null,
+    roles: g.roles,
+    tally: null,
+    voteCount: 0,
+  })
+  expect(view.votes).toEqual({})
+  const countdown = newGame(seats(6), 0)
+  stopGame(countdown)
+  expect(advance(countdown, 20000)).toBe(false)
+  expect(countdown.phase).toBe('end')
+})
 
 function table(n = 6) {
   const players = seats(n)

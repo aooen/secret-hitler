@@ -20,7 +20,9 @@ bun start
 
 ## Play a round
 
-The host can press and hold an avatar and drag it to another seat to swap places. Start when at least five players have joined. Check your secret role and wait for the host to choose the first president. Swipe a ballot up to vote. After resolving the policy and any executive powers, discuss the round in person. The host advances to the next round and the presidency moves clockwise.
+The host can press and hold an avatar and drag it to another seat to swap places. Start when at least five players have joined. Check your secret role and wait for the host to choose the first president or draw one at random. Swipe a ballot up to vote. After resolving the policy and any executive powers, discuss the round in person. The host advances to the next round and the presidency moves clockwise.
+
+The host can stop the game without a winner and reveal every role.
 
 ## Experimental balance modes
 

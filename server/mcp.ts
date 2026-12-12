@@ -111,6 +111,12 @@ function describe(state: Snapshot) {
   const modeNotices = modes
     .filter((m) => state.room?.modes[m.key])
     .map((m) => m.title + ' · ' + m.description)
+  if (g?.firstPresident?.method === 'random') {
+    const first = state.room!.players.find((p) => p.id === g.firstPresident!.id)
+    modeNotices.push('첫 대통령은 무작위 추첨으로 선정되었습니다. 당첨자는 ' + first?.name + ' 님입니다.')
+  }
+  if (g?.reason === 'stopped')
+    modeNotices.push('방장이 게임을 중단했습니다. 승패 없이 전원의 역할을 공개합니다.')
   if (g?.audit)
     modeNotices.push(
       '나의 비밀 직책은 감찰관입니다. 감사 보고서는 room.game.audit.reports에서 나만 확인할 수 있습니다.',
@@ -135,7 +141,12 @@ function describe(state: Snapshot) {
     revision: cursor(state),
     confirmIndexes,
     modeNotices,
-    availableTools: ['get_state', ...available(state), 'end_session'],
+    availableTools: [
+      'get_state',
+      ...available(state),
+      ...(g && g.phase !== 'end' && state.room?.host.id === state.me.id ? ['reset_game'] : []),
+      'end_session',
+    ],
   }
 }
 
@@ -303,10 +314,17 @@ function createServer(store: Store) {
   server.registerTool(
     'select_first_president',
     {
-      description: '방장이 첫 대통령을 지정합니다.',
-      inputSchema: { ...seated, target },
+      description:
+        '방장이 target으로 첫 대통령을 지정하거나 random:true로 무작위 추첨합니다. 하나만 지정하세요.',
+      inputSchema: { ...seated, target: target.optional(), random: z.boolean().optional() },
     },
-    (args) => play(args, { type: 'first', target: args.target }),
+    (args) => {
+      if (!!args.target === !!args.random)
+        return result(() => {
+          throw new GameError('target 또는 random:true 중 하나를 지정하세요.')
+        })
+      return play(args, args.target ? { type: 'first', target: args.target } : { type: 'randomFirst' })
+    },
   )
   server.registerTool(
     'nominate_chancellor',
@@ -426,10 +444,11 @@ function createServer(store: Store) {
   server.registerTool(
     'reset_game',
     {
-      description: '승패 확정 후 방장이 전원을 대기실로 돌려보냅니다.',
-      inputSchema: seated,
+      description:
+        '진행 중에는 방장이 중단을 확인한 경우에만 confirmed:true로 승패 없이 역할을 공개합니다. 종료 화면에서 다시 호출하면 전원이 대기실로 돌아갑니다.',
+      inputSchema: { ...seated, confirmed: z.boolean().optional() },
     },
-    (args) => play(args, { type: 'reset' }),
+    (args) => play(args, { type: 'reset', confirmed: args.confirmed }),
   )
   server.registerTool(
     'end_session',
