@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
-import { distribution, needsConfirmation, partyOf, powers } from '../shared/rules'
-import type { GameAction, GameView, Party, Phase, Player, Role } from '../shared/types'
+import { distribution, initialDeck, needsConfirmation, partyOf, powers } from '../shared/rules'
+import type { GameAction, GameView, Party, Phase, Player, PolicyRecord, Role } from '../shared/types'
 
 // Only the server persists this object. viewGame is the sole projection sent
 // to clients, including the host and eliminated players.
@@ -50,8 +50,12 @@ export function newGame(players: Player[], now: number): Game {
     dead: [],
     votes: {},
     policies: { liberal: 0, fascist: 0 },
+    policyHistory: [],
     board: powers(players.length),
-    draw: shuffle<Party>([...Array(6).fill('liberal'), ...Array(11).fill('fascist')]),
+    draw: shuffle<Party>([
+      ...Array(initialDeck.liberal).fill('liberal'),
+      ...Array(initialDeck.fascist).fill('fascist'),
+    ]),
     discard: [],
     hand: [],
     shuffles: 0,
@@ -122,10 +126,29 @@ function replenish(g: Game, threshold: number) {
   g.shuffles++
 }
 
+function policyRecord(g: Game, party: Party): PolicyRecord {
+  return {
+    party,
+    slot: g.policies[party],
+    round: g.round,
+    chaos: g.chaos,
+    president: g.chaos ? null : g.president,
+    chancellor: g.chaos ? null : g.chancellor,
+  }
+}
+
+export function restoreGame(json: string): Game {
+  const g: Game = JSON.parse(json)
+  // Older saves only identify the current round. Leave earlier slots unattributed.
+  g.policyHistory ??= g.enacted ? [policyRecord(g, g.enacted)] : []
+  return g
+}
+
 function enact(g: Game, policy: Party) {
   g.enacted = policy
   g.tracker = 0
   const count = ++g.policies[policy]
+  g.policyHistory.push(policyRecord(g, policy))
   if (count === (policy === 'liberal' ? 5 : 6)) return finish(g, policy, 'policies')
 
   if (!g.chaos && policy === 'fascist') g.power = g.board[count - 1]
@@ -302,6 +325,7 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     role,
     allies,
     policies: { ...g.policies },
+    policyHistory: g.policyHistory.map((entry) => ({ ...entry })),
     board: [...g.board],
     draw: g.draw.length,
     discard: g.discard.length,

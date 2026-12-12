@@ -1,11 +1,15 @@
 <script lang="ts">
-  import type { GameView, Party } from '../shared/types'
-  import { powers } from './labels'
+  import type { GameView, Player } from '../shared/types'
+  import { parties, powers } from './labels'
   import Icon from './Icon.svelte'
-  import Modal from './Modal.svelte'
-  let { game }: { game: GameView } = $props()
-  const parties: Party[] = ['liberal', 'fascist']
-  let zoom = $state(false)
+  import PolicyDetails from './PolicyDetails.svelte'
+  let { game, players }: { game: GameView; players: Player[] } = $props()
+  let panel = $state<'history' | 'deck' | null>(null)
+  let focusSlot = $state<string>()
+  function openHistory(event: MouseEvent) {
+    focusSlot = (event.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot
+    panel = 'history'
+  }
   let shuffled = $state(false)
   let previous = 0
   let mounted = false
@@ -22,9 +26,9 @@
   })
 </script>
 
-{#snippet board()}
-  <span class="board">
-    <span class="tracks">
+<div class="summary">
+  <div class="board">
+    <button class="tracks" onclick={openHistory} aria-label="정책 시행 기록">
       {#each parties as party}
         {@const liberal = party === 'liberal'}
         {@const limit = liberal ? 5 : 6}
@@ -38,7 +42,12 @@
           {#each Array(limit) as _, i}
             {@const done = game.policies[party] > i}
             {@const power = !liberal ? game.board[i] : null}
-            <span class="slot" class:done class:critical={!liberal && i >= 2}>
+            <span
+              class="slot"
+              class:done
+              class:critical={!liberal && i >= 2}
+              data-slot={done ? party + (i + 1) : undefined}
+            >
               <span class="content">
                 <span class="num">{i + 1}</span>
                 {#if power}
@@ -50,10 +59,9 @@
               {#if done}<span class="check"><Icon name="boxicons:check-circle-filled" size={19} /></span>{/if}
             </span>
           {/each}
-          {#if liberal}<span class="expand"><Icon name="lucide:zoom-in" size={13} /> 확대</span>{/if}
         </span>
       {/each}
-    </span>
+    </button>
     <span class="tracker">
       선거 마커
       <span class="flex items-center gap-1.5">
@@ -62,30 +70,18 @@
         {/each}
       </span>
     </span>
-    <span class="deck">
+    <button class="deck" onclick={() => (panel = 'deck')} aria-label="정책 카드 더미">
       <span class="pile"><span class="stack"></span> 정책 <b>{game.draw}</b></span>
       <span class="pile"><span class="stack discard"></span> 폐기 <b>{game.discard}</b></span>
       {#if shuffled}
         {#each [0, 1, 2, 3] as n}<span class="stack flying" style:animation-delay={n * 120 + 'ms'}
           ></span>{/each}
       {/if}
-    </span>
-  </span>
-{/snippet}
-
-<button class="summary" onclick={() => (zoom = true)} aria-label="정책 현황 확대">
-  {@render board()}
-</button>
-{#if zoom}
-  <Modal title="정책 현황" close={() => (zoom = false)}>
-    <div class="zoom">{@render board()}</div>
-    <div class="mt-4 flex items-center gap-2 text-sm font-bold">
-      <Icon name="lucide:chess-king" size={18} />
-      {game.policies.fascist >= 3
-        ? '히틀러가 수상으로 당선되면 파시스트 승리'
-        : '파시스트 정책 3개부터 히틀러 당선 시 승리'}
-    </div>
-  </Modal>
+    </button>
+  </div>
+</div>
+{#if panel}
+  <PolicyDetails {panel} {game} {players} {focusSlot} close={() => (panel = null)} />
 {/if}
 
 <style>
@@ -96,16 +92,8 @@
     display: block;
     container-type: size;
   }
-  .zoom {
-    height: min(53dvh, 470px);
-    padding: 16px;
-    border-radius: 14px;
-    background: var(--dark);
-    color: var(--paper);
-    container-type: size;
-  }
   .board {
-    --height: min(10.15cqh, 42px);
+    --height: min(9.8cqh, 42px);
     --gap: min(1cqh, 5px);
     display: flex;
     flex-direction: column;
@@ -202,19 +190,6 @@
     width: auto;
     height: calc(var(--height) * 0.82);
   }
-  .expand {
-    height: var(--height);
-    display: flex;
-    justify-content: center;
-    gap: 3px;
-    align-items: center;
-    font-size: 0.92em;
-    font-weight: 600;
-    opacity: 0.78;
-  }
-  .zoom .expand {
-    visibility: hidden;
-  }
   .tracker {
     display: flex;
     gap: 8px;
@@ -240,8 +215,14 @@
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    height: 9cqh;
+    height: clamp(28px, 13cqh, 46px);
+    border-radius: 7px;
+    background: #ffffff0d;
     font-size: 0.97em;
+  }
+  .deck:active,
+  .tracks:active {
+    opacity: 0.8;
   }
   .pile {
     display: flex;

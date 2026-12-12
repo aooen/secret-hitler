@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RoomView, Player, GameView } from '../shared/types'
   import { busy, clockOffset, send, covered } from './session'
+  import { roles } from './labels'
   import Icon from './Icon.svelte'
   import PlayerName from './PlayerName.svelte'
   import Modal from './Modal.svelte'
@@ -80,58 +81,62 @@
   }
 </script>
 
-{#if g && g.phase === 'end'}
-  <Results game={g} players={room.players} {me} {host} />
-{:else}
-  <div class="page table-page">
-    <header>
-      {#if g}
-        <button class="header-info" onclick={() => (modal = 'list')} aria-label="참가자 목록">
-          <span class="round">R{g.round}</span>
-          <span class="truncate">{room.name}</span>
-          <span class="count"><Icon name="lucide:users-round" size={15} />{room.count - g.dead.length}</span>
+<div class="page table-page">
+  <header>
+    {#if g}
+      <button class="header-info" onclick={() => (modal = 'list')} aria-label="참가자 목록">
+        <span class="round">R{g.round}</span>
+        <span class="truncate">{room.name}</span>
+        <span class="count"><Icon name="lucide:users-round" size={15} />{room.count - g.dead.length}</span>
+      </button>
+      {#if g.phase === 'end'}
+        <button class="envelope" onclick={() => (modal = 'list')}>
+          <Icon name="lucide:users-round" size={18} />역할 공개
         </button>
+      {:else}
         <button class="envelope" onclick={() => (openRole = true)} disabled={!g.role}>
           <Icon name="lucide:mail" size={20} />내 역할
         </button>
-      {:else}
-        <button class="header-info" onclick={() => (modal = 'list')} aria-label="참가자 목록">
-          <Icon name="lucide:users-round" size={22} /><span class="truncate">{room.name}</span>
-          <Icon name="lucide:chevron-right" size={17} />
-        </button>
-        <button class="icon-btn" onclick={() => (modal = 'leave')} aria-label="방 나가기">
-          <Icon name="lucide:log-out" />
-        </button>
       {/if}
-    </header>
-
-    <Seats {room} {me} {selecting} {pick}>
-      {#if g}
-        <Board game={g} />
-      {:else}
-        <Population n={room.count} />
-      {/if}
-    </Seats>
-
-    {#if g}
-      <Announcement game={g} players={room.players} />
-      {#key key}
-        <Turn game={g} {room} {me} {selecting} list={() => (modal = 'list')} />
-      {/key}
     {:else}
-      <div class="lobby-footer">
-        {#if host}
-          <p><Icon name="lucide:pointer" size={17} />자리를 길게 눌러 끌면 위치가 바뀌어요</p>
-          <button class="primary" disabled={$busy || room.count < 5} onclick={() => (modal = 'start')}>
-            <Icon name="lucide:play" size={18} />게임 시작
-          </button>
-        {:else}
-          <p><Icon name="lucide:hourglass" size={18} />방장의 게임 시작을 기다리고 있어요</p>
-        {/if}
-      </div>
+      <button class="header-info" onclick={() => (modal = 'list')} aria-label="참가자 목록">
+        <Icon name="lucide:users-round" size={22} /><span class="truncate">{room.name}</span>
+        <Icon name="lucide:chevron-right" size={17} />
+      </button>
+      <button class="icon-btn" onclick={() => (modal = 'leave')} aria-label="방 나가기">
+        <Icon name="lucide:log-out" />
+      </button>
     {/if}
-  </div>
-{/if}
+  </header>
+
+  <Seats {room} {me} {selecting} {pick}>
+    {#if g}
+      <Board game={g} players={room.players} />
+    {:else}
+      <Population n={room.count} />
+    {/if}
+  </Seats>
+
+  {#if g?.phase === 'end'}
+    <Results game={g} {host} />
+  {:else if g}
+    <Announcement game={g} players={room.players} />
+    {#key key}
+      <Turn game={g} {room} {me} {selecting} list={() => (modal = 'list')} />
+    {/key}
+  {:else}
+    <div class="lobby-footer">
+      {#if host}
+        <p><Icon name="lucide:pointer" size={17} />자리를 길게 눌러 끌면 위치가 바뀌어요</p>
+        <button class="primary" disabled={$busy || room.count < 5} onclick={() => (modal = 'start')}>
+          <Icon name="lucide:play" size={18} />게임 시작
+        </button>
+      {:else}
+        <p><Icon name="lucide:hourglass" size={18} />방장의 게임 시작을 기다리고 있어요</p>
+      {/if}
+    </div>
+  {/if}
+</div>
 
 {#if g?.phase === 'countdown'}
   <div class="countdown" aria-live="assertive">
@@ -165,7 +170,10 @@
     </div>
   </Modal>
 {:else if modal === 'list'}
-  <Modal title={selecting ? prompt + ' 선택' : '참가자 ' + room.count + '명'} {close}>
+  <Modal
+    title={g?.phase === 'end' ? '역할 공개' : selecting ? prompt + ' 선택' : '참가자 ' + room.count + '명'}
+    {close}
+  >
     <div class="roster">
       {#each room.players as player, index (player.id)}
         <button
@@ -178,12 +186,21 @@
           <span class="mr-auto min-w-0"><PlayerName {player} self={player.id === me.id} /></span>
           {#if room.host.id === player.id}<Icon name="boxicons:crown-filled" size={17} />{/if}
           {#if g?.dead.includes(player.id)}<Icon name="lucide:skull" size={16} />{/if}
-          {#if g?.president === player.id}대통령{:else if g?.chancellor === player.id}수상{/if}
-          {#if g?.votes[player.id]}<img
-              src="./art/{g.votes[player.id]}.png"
-              alt={g.votes[player.id]}
-              width="37"
-            />{/if}
+          {#if g?.phase === 'end'}
+            <strong
+              class="shrink-0"
+              style:color={g.roles[player.id] === 'liberal' ? 'var(--teal)' : 'var(--fas)'}
+            >
+              {roles[g.roles[player.id]]}
+            </strong>
+          {:else}
+            {#if g?.president === player.id}대통령{:else if g?.chancellor === player.id}수상{/if}
+            {#if g?.votes[player.id]}<img
+                src="./art/{g.votes[player.id]}.png"
+                alt={g.votes[player.id]}
+                width="37"
+              />{/if}
+          {/if}
           {#if !g || selecting}<Icon name="lucide:chevron-right" size={15} />{/if}
         </button>
       {/each}

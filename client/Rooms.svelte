@@ -89,7 +89,9 @@
           maxlength={modal === 'create' ? 20 : 8}
           required
         />
-        <span class="muted text-xs">{[...text].length}/{modal === 'create' ? 20 : 8}</span>
+        <span class="muted shrink-0 text-xs whitespace-nowrap tabular-nums">
+          {[...text].length}/{modal === 'create' ? 20 : 8}
+        </span>
       </div>
       <button type="submit" class="primary mt-5" disabled={$busy || !text.trim()}>
         {modal === 'create' ? '만들기' : '변경하기'}

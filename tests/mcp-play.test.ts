@@ -155,6 +155,16 @@ test('one MCP client plays separate seats alongside a cookie-authenticated human
       }
       const result = await actAI(choice, 'enact_policy', { index: enact, confirmed: true })
       const enacted = result.room!.game!
+      expect(enacted.policyHistory).toHaveLength(round + 1)
+      expect(enacted.policyHistory.at(-1)).toEqual({
+        party: hand[enact],
+        slot: g.policies[hand[enact]] + 1,
+        round: g.round,
+        president,
+        chancellor,
+        chaos: false,
+      })
+      expect((await phone()).room!.game!.policyHistory).toEqual(enacted.policyHistory)
       if (enacted.phase === 'end') break
       if (enacted.phase === 'power') {
         const target =

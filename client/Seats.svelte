@@ -2,6 +2,7 @@
   import { onDestroy, type Snippet } from 'svelte'
   import type { Player, RoomView } from '../shared/types'
   import { send, busy, covered } from './session'
+  import { roles } from './labels'
   import Icon from './Icon.svelte'
   import PlayerName from './PlayerName.svelte'
   let {
@@ -21,7 +22,7 @@
   let game = $derived(room.game)
   let manage = $derived(!game && me.id === room.host.id)
   let area: HTMLDivElement
-  let positions = $derived(seats(room.count))
+  let positions = $derived(seats(room.count, game ? room.players.findIndex((p) => p.id === me.id) : -1))
   let drag = $state<{ from: number; to: number; x: number; y: number; version: number } | null>(null)
   let hold: ReturnType<typeof setTimeout> | undefined
   let pointer = -1
@@ -29,28 +30,37 @@
   let startX = 0,
     startY = 0
 
-  function seats(n: number) {
+  function seats(n: number, viewer: number) {
+    // Keep the lobby order intact for dragging. In play, reserve an odd
+    // number of bottom seats and rotate only their screen coordinates.
+    const bottom = n >= 14 ? 3 : 1
+    const top = n % 2 ? 2 : n >= 10 ? 3 : 1
+    const sideCount = (n - top - bottom) / 2
+    const center = top + sideCount + Math.floor(bottom / 2)
     // From the upper right, walk counterclockwise around the four edges.
-    const counts = [
-      [0, 0, 0, 0],
-      [1, 0, 0, 0],
-      [1, 0, 1, 0],
-      [1, 1, 0, 1],
-      [1, 1, 1, 1],
-      [1, 2, 1, 1],
-      [1, 2, 1, 2],
-      [2, 2, 1, 2],
-      [2, 2, 2, 2],
-      [2, 3, 1, 3],
-      [2, 3, 2, 3],
-      [2, 4, 1, 4],
-      [2, 4, 2, 4],
-      [2, 5, 1, 5],
-      [2, 5, 2, 5],
-      [3, 5, 2, 5],
-      [3, 5, 3, 5],
-    ][n]
-    return counts.flatMap((count, side) =>
+    const counts =
+      viewer >= 0
+        ? [top, sideCount, bottom, sideCount]
+        : [
+            [0, 0, 0, 0],
+            [1, 0, 0, 0],
+            [1, 0, 1, 0],
+            [1, 1, 0, 1],
+            [1, 1, 1, 1],
+            [1, 2, 1, 1],
+            [1, 2, 1, 2],
+            [2, 2, 1, 2],
+            [2, 2, 2, 2],
+            [2, 3, 1, 3],
+            [2, 3, 2, 3],
+            [2, 4, 1, 4],
+            [2, 4, 2, 4],
+            [2, 5, 1, 5],
+            [2, 5, 2, 5],
+            [3, 5, 2, 5],
+            [3, 5, 3, 5],
+          ][n]
+    const points = counts.flatMap((count, side) =>
       Array.from({ length: count }, (_, i) => {
         const pos = i - (count - 1) / 2
         const step = count === 2 ? 33 : 26
@@ -61,6 +71,7 @@
         return { x: 90, y: 50 - y }
       }),
     )
+    return viewer < 0 ? points : points.map((_, i) => points[(i + center - viewer + n) % n])
   }
 
   function start(e: PointerEvent, index: number) {
@@ -135,6 +146,7 @@
     {@const selectable = selecting && game?.eligible.includes(player.id)}
     {@const voted = game?.phase === 'vote' && game.voted.includes(player.id)}
     {@const vote = game?.votes[player.id]}
+    {@const role = game?.phase === 'end' ? game.roles[player.id] : null}
     {@const held = drag?.from === i}
     {@const target = drag?.to === i && !held}
     <button
@@ -146,12 +158,17 @@
       class:selectable
       class:faded={selecting && !selectable}
       class:manage
-      aria-label={player.name +
-        (player.isAI ? ' · AI' : '') +
-        (self ? ' · 나' : '') +
-        (host ? ' · 방장' : '') +
-        (president ? ' · 대통령' : chancellor ? ' · 수상' : '') +
-        (dead ? ' · 탈락' : '')}
+      aria-label={[
+        player.name,
+        player.isAI && 'AI',
+        self && '나',
+        host && '방장',
+        dead && '탈락',
+        role ? roles[role] : president ? '대통령' : chancellor ? '수상' : '',
+        !role && vote && (vote === 'ja' ? '찬성' : '반대'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       style:left={positions[i].x + '%'}
       style:top={positions[i].y + '%'}
       style:--dx={(held ? drag!.x : 0) + 'px'}
@@ -167,25 +184,23 @@
         moved = false
       }}
     >
-      <span class="avatar">
-        {#if dead}
-          <Icon name="lucide:skull" size={19} />
+      <span class="avatar" class:badges={!!(role || president || chancellor || vote)}>
+        {#if role}
+          <span class="role {role}">{roles[role]}</span>
+        {:else if president || chancellor || vote}
+          {#if vote}<img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />{/if}
+          {#if president || chancellor}
+            <span class="sign" class:president>{president ? '대통령' : '수상'}</span>
+          {/if}
+        {:else if dead}
+          <Icon name="lucide:skull" size={17} />
         {:else}
           {[...player.name][0]}
         {/if}
         {#if host && !game}<i class="host"><Icon name="boxicons:crown-filled" size={16} /></i>{/if}
-        {#if self}<i class="me">나</i>{/if}
         {#if voted}<i class="voted"><Icon name="lucide:check" size={13} /></i>{/if}
       </span>
       <span class="name"><PlayerName {player} compact /></span>
-      {#if game}
-        <span class="tags">
-          {#if president || chancellor}
-            <span class="sign" class:president>{president ? '대통령' : '수상'}</span>
-          {/if}
-          {#if vote}<img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />{/if}
-        </span>
-      {/if}
     </button>
   {/each}
 </div>
@@ -281,15 +296,13 @@
     place-items: center;
     font-style: normal;
   }
-  .me,
   .voted {
-    font-size: 10px;
     right: -8px;
     bottom: 0;
     height: 17px;
     width: 17px;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--teal);
     color: var(--paper);
     box-shadow: 0 0 0 1px var(--paper);
   }
@@ -299,10 +312,6 @@
     color: var(--orange);
     filter: drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink));
   }
-  .voted {
-    left: -8px;
-    background: var(--teal);
-  }
   .name {
     margin-top: 3px;
     max-width: 100%;
@@ -311,32 +320,67 @@
     border-radius: 5px;
     background: var(--paper);
   }
-  .tags {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    height: clamp(14px, 3.1cqh, 20px);
-    margin-top: 1px;
+  .self .name {
+    background: #ffbf83;
   }
-  .sign {
+  .seat .badges {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-size: inherit;
+    width: 100%;
+  }
+  .badges .voted {
+    right: 0;
+  }
+  .badges .role {
+    margin-top: auto;
+  }
+  .sign,
+  .role {
     background: var(--orange);
     color: #271c0c;
     border: 1px solid #342519;
-    border-radius: 3px;
-    padding: 1px 3px;
-    font-weight: 800;
-    font-size: clamp(9px, min(2.85cqw, 2.2cqh), 12px);
+    border-radius: 4px;
+    padding: 2px 5px;
+    font-weight: 850;
     white-space: nowrap;
+    box-shadow: 0 1px var(--ink);
   }
   .president {
     background: #72cec1;
     color: #113a33;
   }
   .ballot {
-    height: 100%;
+    height: 90%;
+    width: auto;
     border-radius: 2px;
     outline: 1px solid #fbf7eaa6;
+  }
+  .ballot:not(:only-child) {
+    height: 62%;
+  }
+  .ballot + .sign {
+    font-size: 0.91em;
+    padding: 0 4px;
+  }
+  .role {
+    background: var(--fas);
+    color: white;
+    border-color: var(--cream);
+    padding: 3px 5px;
+  }
+  .role.liberal {
+    background: var(--teal);
+  }
+  .role.hitler {
+    background: var(--ink);
+    color: #ffbd82;
+    border-color: var(--orange);
   }
   .held {
     cursor: grabbing;
@@ -357,7 +401,7 @@
   .selectable .avatar {
     animation: pulse 1.8s ease-in-out infinite;
   }
-  .dead .avatar {
+  .dead .avatar:not(.badges) {
     background: #bebbae;
   }
   .dead .name {
@@ -390,16 +434,21 @@
       padding: 0 3px;
       margin-top: 2px;
     }
-    .tags {
-      height: 13px;
+    .seat .badges {
+      flex-direction: row;
+      gap: 2px;
     }
-    .sign {
-      font-size: 9px;
-      padding: 0 2px;
+    .badges .voted {
+      bottom: 45%;
     }
-    .me,
+    .ballot:not(:only-child) {
+      height: min(90%, 5.8cqw);
+    }
+    .ballot + .sign {
+      font-size: clamp(9px, 3cqw, 12px);
+      padding: 1px 2px;
+    }
     .voted {
-      font-size: 9px;
       height: 14px;
       width: 14px;
     }
@@ -409,8 +458,8 @@
       --diameter: 18px;
       font-size: 10px;
     }
-    .dense .tags {
-      height: 11px;
+    .role {
+      padding: 1px 4px;
     }
     .dense .name {
       margin-top: 1px;

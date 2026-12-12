@@ -1,5 +1,7 @@
 import type { Party, Power, Role } from './types'
 
+export const initialDeck = { liberal: 6, fascist: 11 } as const
+
 // Index is the number of seats minus five. The 11–16 seat extension uses
 // the largest printed board. Hitler occupies a separate seat in all games.
 const fascists = [1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5]

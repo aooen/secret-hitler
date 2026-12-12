@@ -42,23 +42,27 @@
   <p><Icon name="lucide:arrow-up" size={15} />{armed ? '놓아서 투표하기' : '카드를 위로 끌어 투표하세요'}</p>
   <div class="flex justify-center gap-4">
     {#each choices as choice}
-      <button
-        aria-label={choice === 'ja' ? '찬성' : '반대'}
-        class:held={held === choice}
-        style:--x={(held === choice ? dx : 0) + 'px'}
-        style:--y={(held === choice ? dy : 0) + 'px'}
-        disabled={$busy}
-        onpointerdown={(e) => grab(e, choice)}
-        onpointermove={move}
-        onpointerup={drop}
-        onpointercancel={() => (held = null)}
-        oncontextmenu={(e) => e.preventDefault()}
-        onclick={(e) => {
-          if (e.detail === 0) void send({ type: 'vote', vote: choice })
-        }}
-      >
-        <img src="./art/{choice}.png" alt={choice === 'ja' ? 'Ja' : 'Nein'} />
-      </button>
+      {@const label = choice === 'ja' ? '찬성' : '반대'}
+      <div class="choice">
+        <button
+          aria-label={label}
+          class:held={held === choice}
+          style:--x={(held === choice ? dx : 0) + 'px'}
+          style:--y={(held === choice ? dy : 0) + 'px'}
+          disabled={$busy}
+          onpointerdown={(e) => grab(e, choice)}
+          onpointermove={move}
+          onpointerup={drop}
+          onpointercancel={() => (held = null)}
+          oncontextmenu={(e) => e.preventDefault()}
+          onclick={(e) => {
+            if (e.detail === 0) void send({ type: 'vote', vote: choice })
+          }}
+        >
+          <img src="./art/{choice}.png" alt={choice === 'ja' ? 'Ja' : 'Nein'} />
+        </button>
+        <span aria-hidden="true">{label}</span>
+      </div>
     {/each}
   </div>
 </div>
@@ -88,10 +92,17 @@
     cursor: grab;
     -webkit-touch-callout: none;
   }
-  button:last-child {
+  .choice {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .choice:last-child button {
     transform: translate(var(--x), var(--y)) rotate(5deg);
   }
-  button.held {
+  .choice button.held {
     z-index: 2;
     transform: translate(var(--x), var(--y)) scale(1.18);
     transition: none;

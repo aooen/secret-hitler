@@ -20,6 +20,15 @@ export type RoomInfo = { id: string; name: string; host: Player; count: number; 
 export type RoomView = RoomInfo & { players: Player[]; version: number; game: GameView | null }
 export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }
 
+export type PolicyRecord = {
+  party: Party
+  slot: number // 1-based position on this party's track
+  round: number
+  chaos: boolean
+  president: string | null // no government for an automatic policy
+  chancellor: string | null
+}
+
 export interface GameView {
   id: string
   phase: Phase
@@ -36,6 +45,7 @@ export interface GameView {
   role: Role | null // null during countdown
   allies: { id: string; role: Role }[]
   policies: Record<Party, number>
+  policyHistory: PolicyRecord[]
   board: (Power | null)[] // 6 fascist policy powers
   draw: number
   discard: number

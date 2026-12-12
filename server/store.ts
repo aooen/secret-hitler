@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { Player, RequestBody, RoomInfo, Snapshot } from '../shared/types'
-import { act, advance, newGame, viewGame, type Game } from './game'
+import { act, advance, newGame, restoreGame, viewGame, type Game } from './game'
 
 type Member = Player & { roomId: string | null }
 type PlayerRow = { id: string; name: string; isAI: number }
@@ -197,7 +197,7 @@ export class Store {
       .query<PlayerRow, [string]>('SELECT id, name, isAI FROM players WHERE roomId = ? ORDER BY seat')
       .all(id)
       .map(player)
-    const room: Room = { ...row, players, game: row.game ? JSON.parse(row.game) : null }
+    const room: Room = { ...row, players, game: row.game ? restoreGame(row.game) : null }
     // Deadlines live in SQLite, so a sleeping table or process restart cannot stall a phase.
     if (room.game && advance(room.game, now)) this.save(room)
     return room

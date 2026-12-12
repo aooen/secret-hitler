@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { act, advance, GameError, newGame, viewGame } from '../server/game'
+import { act, advance, GameError, newGame, restoreGame, viewGame } from '../server/game'
 import { distribution, needsConfirmation } from '../shared/rules'
 import type { GameAction, Party } from '../shared/types'
 
@@ -137,6 +137,29 @@ test('only the active official sees cards and risky choices need express confirm
   }
 })
 
+test('history survives a reload and preserves track positions for games started before history was saved', () => {
+  const { g, first, elect, pass, next, view } = table()
+  first()
+  elect('b')
+  pass('liberal')
+  next()
+  elect('c')
+  pass('liberal')
+  expect(restoreGame(JSON.stringify(g))).toEqual(g)
+  const legacy = () => restoreGame(JSON.stringify({ ...g, policyHistory: undefined }))
+  expect(legacy().policyHistory).toEqual([
+    { party: 'liberal', slot: 2, round: 2, chaos: false, president: 'f', chancellor: 'c' },
+  ])
+  next()
+  Object.assign(g, legacy())
+  expect(view().policyHistory).toEqual([])
+  elect('a')
+  pass('liberal')
+  expect(view().policyHistory).toEqual([
+    { party: 'liberal', slot: 3, round: 3, chaos: false, president: 'e', chancellor: 'a' },
+  ])
+})
+
 test('a third failure enacts the top policy without power and clears term limits', () => {
   const { g, view, first, elect, pass, next } = table(9)
   first()
@@ -150,6 +173,10 @@ test('a third failure enacts the top policy without power and clears term limits
   }
   expect(g).toMatchObject({ phase: 'discuss', chaos: true, enacted: 'fascist', power: null })
   next()
+  expect(view('c').policyHistory).toEqual([
+    { party: 'liberal', slot: 1, round: 1, chaos: false, president: 'a', chancellor: 'b' },
+    { party: 'fascist', slot: 1, round: 4, chaos: true, president: null, chancellor: null },
+  ])
   expect(view().eligible).toContain('a')
   expect(view().eligible).toContain('b')
 })
@@ -244,12 +271,17 @@ test('veto requires both officials, cannot repeat, and counts toward chaos', () 
   expect(view('b').hand).toHaveLength(2)
   expect(() => send('b', { type: 'veto' })).toThrow(GameError)
   send('b', { type: 'enact', index: 1, confirmed: true })
+  expect(view().policyHistory[0]).toMatchObject({ president: 'a', chancellor: 'b', chaos: false })
   Object.assign(g, structuredClone(pending))
   send('a', { type: 'resolve', accept: true })
   expect(g).toMatchObject({ veto: 'accepted', tracker: 1, enacted: null, shuffles: 1 })
+  expect(view().policyHistory).toEqual([])
   Object.assign(g, pending, { tracker: 2 })
   send('a', { type: 'resolve', accept: true })
   expect(g).toMatchObject({ veto: 'accepted', tracker: 0, chaos: true, enacted: 'liberal' })
+  expect(view().policyHistory).toEqual([
+    { party: 'liberal', slot: 1, round: 1, chaos: true, president: null, chancellor: null },
+  ])
 })
 
 test('all four victory routes end play and reveal the roster', () => {
