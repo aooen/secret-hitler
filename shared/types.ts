@@ -36,6 +36,8 @@ export interface GameView {
   deadline: number | null // server time, only countdown & reveal
   round: number
   president: string | null
+  nextPresident: Player | null
+  presidentOrder: Player[] // from next turn, including any appointed special president
   chancellor: string | null
   dead: string[]
   eligible: string[] // valid targets for first, nominate or power

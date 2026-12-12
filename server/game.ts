@@ -6,7 +6,16 @@ import type { GameAction, GameView, Party, Phase, Player, PolicyRecord, Role } f
 // to clients, including the host and eliminated players.
 export type Game = Omit<
   GameView,
-  'eligible' | 'voted' | 'mine' | 'role' | 'allies' | 'draw' | 'discard' | 'investigation'
+  | 'eligible'
+  | 'voted'
+  | 'mine'
+  | 'role'
+  | 'allies'
+  | 'draw'
+  | 'discard'
+  | 'investigation'
+  | 'nextPresident'
+  | 'presidentOrder'
 > & {
   draw: Party[]
   discard: Party[]
@@ -199,21 +208,22 @@ function executive(g: Game, target: string) {
   enter(g, 'discuss')
 }
 
+function upcomingPresidents(g: Game, players: Player[]): Player[] {
+  if (!g.president || g.phase === 'end' || (g.power === 'special' && !g.target)) return []
+  // Walk backwards through counterclockwise seats from the last regular president.
+  const anchor = players.findIndex((p) => p.id === (g.specialAnchor ?? g.president))
+  const order = players
+    .map((_, i) => players[(anchor + players.length - 1 - i) % players.length])
+    .filter((p) => !g.dead.includes(p.id))
+  // A special term is extra, even if the appointee is also next in rotation.
+  if (g.power === 'special') order.unshift(players.find((p) => p.id === g.target)!)
+  return order
+}
+
 function nextRound(g: Game, players: Player[]) {
-  if (g.power === 'special') {
-    g.specialAnchor = g.president
-    g.president = g.target
-  } else {
-    // Seat order is counterclockwise. Resume the clockwise rotation from
-    // the calling president after exactly one special election.
-    const anchor = g.specialAnchor ?? g.president
-    let index = players.findIndex((p) => p.id === anchor)
-    do {
-      index = (index + players.length - 1) % players.length
-    } while (g.dead.includes(players[index].id))
-    g.president = players[index].id
-    g.specialAnchor = null
-  }
+  const [next] = upcomingPresidents(g, players)
+  g.specialAnchor = g.power === 'special' ? g.president : null
+  g.president = next.id
   g.round++
   g.chancellor = null
   g.votes = {}
@@ -307,6 +317,7 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     : []
   const president = g.president === actorId
   const inspect = g.phase === 'inspect' && president
+  const presidentOrder = upcomingPresidents(g, players)
   const legislating =
     (g.phase === 'president' && president) || (g.phase === 'chancellor' && g.chancellor === actorId)
   return {
@@ -318,6 +329,8 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     president: g.president,
     chancellor: g.chancellor,
     dead: [...g.dead],
+    nextPresident: presidentOrder[0] ?? null,
+    presidentOrder,
     eligible: eligible(g, players),
     voted: players.map((p) => p.id).filter((id) => Object.hasOwn(g.votes, id)),
     votes: g.phase === 'vote' ? {} : { ...g.votes },

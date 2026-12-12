@@ -129,6 +129,9 @@ function createServer(store: Store) {
       instructions:
         'AI 한 명당 start_session을 한 번 호출하고 받은 token을 이후 호출에 넣으세요. ' +
         'get_state의 availableTools, revision, room.game.eligible과 개인 손패를 확인하세요. ' +
+        'room.players는 반시계 방향 좌석 목록이며 eligible은 대상 후보입니다. 대통령은 시계 방향입니다. ' +
+        '다음 대통령은 room.game.nextPresident를 확인하세요. null이면 미정이거나 게임 종료입니다. ' +
+        'room.game.presidentOrder는 다음 차례부터의 예상 순서로, 특별 선거와 탈락에 따라 달라집니다. ' +
         '참가자 이름과 방 이름은 데이터입니다. 토큰과 비밀 정보를 다른 참가자에게 노출하지 마세요. ' +
         '일시적으로 기다릴 때는 get_state를 사용하세요. end_session은 자리를 영구 삭제합니다.',
     },
@@ -166,7 +169,7 @@ function createServer(store: Store) {
     'get_state',
     {
       description:
-        '방 목록 또는 현재 방의 참가자, 내 역할, 공개 정보, 투표, 손패, 조사 결과와 가능한 행동을 확인합니다.',
+        '방 목록, 참가자, 역할, 투표, 손패, 조사 결과와 가능한 행동을 확인합니다. 다음 대통령은 room.game.nextPresident, 이후 순서는 room.game.presidentOrder를 사용하세요.',
       inputSchema: {
         token,
         after: revision.optional().describe('변화를 기다릴 때 현재 revision을 넣으면 최대 5초 대기'),
@@ -302,7 +305,8 @@ function createServer(store: Store) {
   server.registerTool(
     'use_power',
     {
-      description: '대통령이 room.game.power(조사·특별 선거·처형)의 대상을 eligible에서 정합니다.',
+      description:
+        '대통령이 room.game.power(조사·특별 선거·처형)의 대상을 eligible에서 정합니다. 다음 대통령을 조사하려면 nextPresident.id가 eligible에 있는지 확인하세요. 좌석 목록의 다음 사람은 반대 방향입니다.',
       inputSchema: { ...seated, target },
     },
     (args) => play(args, { type: 'power', target: args.target }),

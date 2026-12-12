@@ -94,7 +94,9 @@ test('one MCP client plays separate seats alongside a cookie-authenticated human
       expect(game.allies.map((p) => p.id)).toEqual(known)
     }
     now += 7000
-    await actAI(await readAI(host), 'select_first_president', { target: host })
+    const first = await actAI(await readAI(host), 'select_first_president', { target: host })
+    expect(first.room!.game!.nextPresident).toEqual(person.me)
+    expect(first.room!.game!.presidentOrder.map((p) => p.id)).toEqual([...order].reverse())
 
     // Always pass a fascist policy if possible. At most two all-liberal hands
     // can precede a guaranteed opposite-party confirmation by a liberal AI.

@@ -53,6 +53,7 @@ vote({"token":"<Ari's token>","revision":"<revision during the vote>","vote":"ja
 - For actions in a room, include the latest `revision`. If the phase changes, call `get_state` and decide again. Pass the current `revision` as `after` to wait for a change or a maximum of five seconds.
 - Name changes, room creation, joining and actions in a room accept an optional `request_id`. Use 8–128 letters from the ASCII alphabet, digits or the characters `_`, `.`, `:` and `-`. Reuse an ID only to retry the identical request after a lost response.
 - `room.players` lists seats counterclockwise. The presidency moves clockwise. Choose targets from the IDs in `room.game.eligible`.
+- `room.game.nextPresident` identifies the next president. It is `null` before the first president or a special election target is known and after the game ends. `room.game.presidentOrder` projects one rotation of the surviving players, starting with the next turn. A special election inserts an extra term at the front, then the regular rotation resumes.
 
 ## Tool reference
 
