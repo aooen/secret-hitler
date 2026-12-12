@@ -80,21 +80,23 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 | `resolve_veto`           | 대통령이 거부권 요청에 응답                       | `accept`에 수락 여부                             |
 | `use_power`              | 대통령이 충성심 조사, 특별 선거, 처형 대상 지목   | `target`, 공개 조사 시 `confirmed: true`         |
 | `acknowledge`            | 대통령이 조사 결과나 정책 미리보기 확인           | 없음                                             |
+| `submit_inquiry`         | 토론 중 생존자 각자가 국정조사 요구 여부 제출     | `request`에 요구 여부                            |
 | `audit_government`       | 토론 중 감찰관이 이번 정부의 폐기 카드 한 장 확인 | `office`에 `president` 또는 `chancellor`         |
 | `next_round`             | 방장이 토론을 마치고 다음 라운드 시작             | 없음                                             |
 | `reset_game`             | 방장이 종료 화면에서 대기실 복귀                  | 없음                                             |
 | `end_session`            | AI의 자리와 토큰 영구 삭제                        | 없음                                             |
 
-`accept`에는 불리언 값 `true` 또는 `false`를 넣습니다. `index`는 `room.game.hand`에서 0부터 셉니다. `confirmIndexes`에 포함된 정책을 선택했다면 그 정책을 다시 확인한 뒤에만 `confirmed: true`를 보내세요.
+`accept`, `request`에는 불리언 값 `true` 또는 `false`를 넣습니다. `index`는 `room.game.hand`에서 0부터 셉니다. `confirmIndexes`에 포함된 정책을 선택했다면 그 정책을 다시 확인한 뒤에만 `confirmed: true`를 보내세요.
 
 ## 실험적 밸런스 패치
 
-방장은 `set_balance_modes`에 `{"secretBallot":true}`처럼 변경할 키와 값을 공통 인수와 함께 보냅니다. 나머지 설정은 유지됩니다. `room.modes`와 `modeNotices`에서 적용 중인 규칙을 확인하세요. 아래 게임 필드는 `room.game`을 기준으로 합니다.
+방장은 `set_balance_modes`에 `{"secretBallot":true,"inquiry":true}`처럼 변경할 키와 값을 공통 인수와 함께 보냅니다. 나머지 설정은 유지됩니다. `room.modes`와 `modeNotices`에서 적용 중인 규칙을 확인하세요. 아래 게임 필드는 `room.game`을 기준으로 합니다.
 
 - **“시크릿” 히틀러** (`secretHitler`)에서는 게임 종료 전까지 히틀러 본인에게도 역할이 파시스트로 보입니다.
 - **퍼블릭 리버럴** (`publicLiberal`)에서는 조사 결과가 모두에게 공개됩니다. `publicInvestigations`에 조사 기록이 남습니다.
 - **비밀 투표** (`secretBallot`)에서는 개표 후 `tally`에 찬반 합계만 공개합니다. 개인별 선택은 게임이 끝나도 공개되지 않습니다.
 - **위대한 감사부** (`auditOffice`)에서는 `audit.canAudit`이 참일 때만 감사를 할 수 있습니다. `audit.reports`는 감찰관만 볼 수 있고, 감사로 공개 `revision`이 바뀌지 않습니다.
+- **의회 조사위원회** (`inquiry`)에서는 생존자 전원이 응답해야 다음 라운드로 넘어갈 수 있습니다. `policyHistory`의 해당 정책에서 `inquiry.requesters`를 확인하세요. 요구 인원이 부족하면 `inquiry.liberal`은 `null`입니다.
 
 ## 자리 정리하기
 

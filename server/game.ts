@@ -30,7 +30,9 @@ export type Game = Omit<
   | 'voteCount'
   | 'tally'
   | 'audit'
+  | 'inquiry'
 > & {
+  inquiryVotes: Record<string, boolean>
   auditReports: AuditReport[]
   discards: Partial<Record<Office, Party>>
   draw: Party[]
@@ -68,6 +70,7 @@ export function newGame(players: Player[], now: number, modes = defaultModes): G
     auditor: modes.auditOffice ? liberals[randomInt(liberals.length)].id : null,
     auditReports: [],
     discards: {},
+    inquiryVotes: {},
     id: crypto.randomUUID(),
     phase: 'countdown',
     step: 0,
@@ -175,6 +178,7 @@ export function restoreGame(json: string): Game {
   g.auditor ??= null
   g.auditReports ??= []
   g.discards ??= {}
+  g.inquiryVotes ??= {}
   // Older saves only identify the current round. Leave earlier slots unattributed.
   g.policyHistory ??= g.enacted ? [policyRecord(g, g.enacted)] : []
   return g
@@ -258,12 +262,26 @@ function nextRound(g: Game, players: Player[]) {
   g.chancellor = null
   g.votes = {}
   g.discards = {}
+  g.inquiryVotes = {}
   g.veto = null
   g.enacted = null
   g.chaos = false
   g.power = null
   g.target = null
   enter(g, 'nominate')
+}
+
+function pendingInquiry(g: Game, players: Player[], actorId: string): GameView['inquiry'] {
+  if (!g.modes.inquiry || g.phase !== 'discuss' || !g.enacted || g.chaos || g.policyHistory.at(-1)?.inquiry)
+    return null
+  const remaining = 2 - g.policyHistory.filter((p) => p.inquiry && p.inquiry.liberal !== null).length
+  if (!remaining) return null
+  return {
+    remaining,
+    required: Math.ceil((players.length - g.dead.length) / 5),
+    submitted: Object.keys(g.inquiryVotes).length,
+    mine: g.inquiryVotes[actorId] ?? null,
+  }
 }
 
 function canAudit(g: Game, id: string) {
@@ -286,6 +304,20 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
   const president = g.president === actorId
   const chancellor = g.chancellor === actorId
   switch (action.type) {
+    case 'inquiry': {
+      const poll = pendingInquiry(g, players, actorId)
+      check(poll && poll.mine === null && !g.dead.includes(actorId) && typeof action.request === 'boolean')
+      g.inquiryVotes[actorId] = action.request
+      if (poll.submitted + 1 === players.length - g.dead.length) {
+        const requesters = players.filter((p) => g.inquiryVotes[p.id]).map((p) => p.id)
+        const liberal =
+          requesters.length >= poll.required
+            ? [g.discards.president, g.discards.chancellor, g.enacted].filter((c) => c === 'liberal').length
+            : null
+        g.policyHistory.at(-1)!.inquiry = { requesters, liberal }
+      }
+      return
+    }
     case 'audit': {
       const office = action.office
       check(canAudit(g, actorId) && (office === 'president' || office === 'chancellor'))
@@ -332,12 +364,12 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       )
       const [card] = g.hand.splice(index, 1)
       if (discard) {
-        if (g.modes.auditOffice) g.discards.president = card
+        if (g.modes.auditOffice || g.modes.inquiry) g.discards.president = card
         g.discard.push(card)
         if (g.policies.fascist === 5) g.veto = 'available'
         return enter(g, 'chancellor')
       }
-      if (g.modes.auditOffice) g.discards.chancellor = g.hand[0]
+      if (g.modes.auditOffice || g.modes.inquiry) g.discards.chancellor = g.hand[0]
       g.discard.push(...g.hand)
       g.hand = []
       if (g.veto === 'available') g.veto = null
@@ -363,6 +395,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       return enter(g, 'discuss')
     case 'next':
       check(g.phase === 'discuss' && hostId === actorId)
+      check(!pendingInquiry(g, players, actorId), '국정조사 요구 여부를 모두 제출해야 합니다.')
       return nextRound(g, players)
     default:
       throw new GameError('알 수 없는 행동이에요.')
@@ -395,6 +428,7 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     step: g.step,
     deadline: g.deadline,
     round: g.round,
+    inquiry: pendingInquiry(g, players, actorId),
     auditor: g.phase === 'end' ? g.auditor : null,
     audit:
       g.auditor === actorId && role

@@ -236,6 +236,51 @@ test('public investigation requires consent and persists for all without reveali
     }
 })
 
+test('inquiries seal responses, require one fifth of survivors and expose only the original count twice', () => {
+  const { g, first, elect, pass, next, send, view } = table(13)
+  g.modes.inquiry = true
+  first()
+  const submit = (id: string, request: boolean) => send(id, { type: 'inquiry', request })
+  for (const [index, candidate] of ['b', 'c', 'd', 'e'].entries()) {
+    elect(candidate)
+    g.hand = ['liberal', 'fascist', 'liberal']
+    pass('liberal')
+    if (index === 3) {
+      expect(view().inquiry).toBeNull()
+      expect(() => submit('a', true)).toThrow()
+      break
+    }
+    expect(view().inquiry).toMatchObject({ required: 3, submitted: 0, mine: null })
+    submit('b', true)
+    expect(view().inquiry?.mine).toBeNull()
+    expect(view().policyHistory.at(-1)?.inquiry).toBeUndefined()
+    expect(() => submit('b', false)).toThrow()
+    expect(() => next()).toThrow()
+    for (const id of 'acdefghijklm') submit(id, id === 'a' || (index > 0 && id === 'c'))
+    expect(view().inquiry).toBeNull()
+    expect(view().policyHistory.at(-1)?.inquiry).toEqual(
+      index === 0 ? { requesters: ['a', 'b'], liberal: null } : { requesters: ['a', 'b', 'c'], liberal: 2 },
+    )
+    next()
+  }
+})
+
+test('the inquiry threshold excludes eliminated seats and skips automatic policies', () => {
+  const { g, first, elect, pass, next, send, view } = table()
+  g.modes.inquiry = true
+  first()
+  g.dead = ['e']
+  for (let i = 0; i < 3; i++) {
+    elect('b', 0)
+    expect(view().inquiry).toBeNull()
+    next()
+  }
+  elect('b')
+  pass('liberal')
+  expect(view().inquiry?.required).toBe(1)
+  expect(() => send('e', { type: 'inquiry', request: true })).toThrow()
+})
+
 test('audit is a private extra office for one liberal, never a new party', () => {
   const players = seats(13)
   const g = newGame(players, 0, { ...defaultModes, auditOffice: true })

@@ -25,6 +25,7 @@ export type RoomView = RoomInfo & { players: Player[]; version: number; modes: M
 export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }
 
 export type PolicyRecord = {
+  inquiry?: { requesters: string[]; liberal: number | null } // null when threshold was missed
   party: Party
   slot: number // 1-based position on this party's track
   round: number
@@ -34,6 +35,7 @@ export type PolicyRecord = {
 }
 
 export interface GameView {
+  inquiry: { remaining: number; required: number; submitted: number; mine: boolean | null } | null
   auditor: string | null // identity revealed only at game end
   audit: { remaining: number; canAudit: boolean; reports: AuditReport[] } | null
   modes: Modes
@@ -76,6 +78,7 @@ export interface GameView {
 }
 
 export type GameAction =
+  | { type: 'inquiry'; request: boolean }
   | { type: 'audit'; office: Office }
   | { type: 'first' | 'nominate'; target: string }
   | { type: 'power'; target: string; confirmed?: boolean }

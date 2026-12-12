@@ -61,8 +61,12 @@ function available({ me, room }: Snapshot): string[] {
       return president ? ['use_power'] : []
     case 'inspect':
       return president ? ['acknowledge'] : []
-    case 'discuss':
-      return [...(g.audit?.canAudit ? ['audit_government'] : []), ...(host ? ['next_round'] : [])]
+    case 'discuss': {
+      const tools = g.audit?.canAudit ? ['audit_government'] : []
+      if (g.inquiry?.mine === null && !g.dead.includes(me.id)) tools.push('submit_inquiry')
+      if (host && !g.inquiry) tools.push('next_round')
+      return tools
+    }
     case 'end':
       return host ? ['reset_game'] : []
     default:
@@ -366,6 +370,15 @@ function createServer(store: Store) {
       inputSchema: seated,
     },
     (args) => play(args, { type: 'ack' }),
+  )
+  server.registerTool(
+    'submit_inquiry',
+    {
+      description:
+        '토론 중 국정조사 요구 여부를 제출합니다. 모두 제출하면 요구자와 결과가 policyHistory에 공개됩니다.',
+      inputSchema: { ...seated, request: z.boolean().describe('요구 true, 요구하지 않음 false') },
+    },
+    (args) => play(args, { type: 'inquiry', request: args.request }),
   )
   server.registerTool(
     'audit_government',

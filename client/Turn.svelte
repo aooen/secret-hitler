@@ -4,6 +4,7 @@
   import { policies, powers, symbols } from './labels'
   import { busy, send } from './session'
   import Ballots from './Ballots.svelte'
+  import Inquiry from './Inquiry.svelte'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
   let {
@@ -195,7 +196,10 @@
         </p>
       {/if}
     {/if}
-    {#if host}
+    {#if g.modes.inquiry && g.enacted && !g.chaos}
+      <Inquiry game={g} players={room.players} {dead} />
+    {/if}
+    {#if host && !g.inquiry}
       <button class="primary" disabled={$busy} onclick={() => send({ type: 'next' })}>
         다음 <Icon name="lucide:arrow-right" />
       </button>

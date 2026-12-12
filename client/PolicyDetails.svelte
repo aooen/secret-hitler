@@ -56,6 +56,19 @@
                   <td>{name(record.chancellor)}</td>
                 {/if}
               </tr>
+              {#if record.inquiry}
+                {@const result = record.inquiry}
+                <tr class:selected={focusSlot === record.party + record.slot}>
+                  <td colspan="4" class="extra">
+                    <b>
+                      국정조사 · {result.liberal === null
+                        ? '인원 미달'
+                        : '자유 ' + result.liberal + '장 / 파시스트 ' + (3 - result.liberal) + '장'}
+                    </b>
+                    <div>요구자 {result.requesters.map(name).join(', ') || '없음'}</div>
+                  </td>
+                </tr>
+              {/if}
             {/each}
           </tbody>
         </table>
@@ -136,6 +149,12 @@
   td:first-child {
     color: var(--muted);
     font-size: 0.92em;
+  }
+  td.extra {
+    text-align: left;
+    padding: 7px 9px;
+    font-weight: 550;
+    background: #e2dccb38;
   }
   td span {
     display: inline-block;

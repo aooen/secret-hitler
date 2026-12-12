@@ -23,6 +23,12 @@ export const modes = [
     description:
       '자유당원 한 명이 비밀 감찰관이 됩니다. 생존 중 토론할 때 내 역할에서 대통령이나 수상의 폐기 카드 한 장을 확인할 수 있습니다. 한 정부당 한 번, 한 판에 두 번까지 가능하며 본인이 속한 정부와 자동 시행은 제외합니다.',
   },
+  {
+    key: 'inquiry',
+    title: '의회 조사위원회 모드',
+    description:
+      '정책 시행 후 토론에서 생존자 전원이 국정조사 요구 여부를 비공개로 제출합니다. 전원 제출 후 요구자를 공개하고, 생존자의 5분의 1 이상이 요구하면 대통령이 받은 세 장의 색상별 장수만 공개합니다. 한 판에 두 번까지 발동하며 자동 시행은 제외합니다.',
+  },
 ] as const
 export type Modes = Record<(typeof modes)[number]['key'], boolean>
 export const defaultModes = Object.fromEntries(modes.map((m) => [m.key, false])) as Modes

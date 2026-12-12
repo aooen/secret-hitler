@@ -97,6 +97,9 @@ function parseRequest(input: unknown): RequestBody {
     case 'audit':
       check(action.office === 'president' || action.office === 'chancellor')
       break
+    case 'inquiry':
+      check(typeof action.request === 'boolean')
+      break
     case 'discard':
     case 'enact':
       check(
@@ -381,15 +384,21 @@ export class Store {
     const room = this.load(member.roomId, now)
     const { players, game } = room
     const isHost = member.id === room.hostId
-    // Only votes in this exact ballot commute. Other actions require the latest revision.
-    const parallelVote =
-      a.type === 'vote' &&
-      game?.phase === 'vote' &&
+    // Parallel submissions can cross each other, never a game or step boundary.
+    const parallel =
+      game?.phase === 'vote' && a.type === 'vote'
+        ? Object.keys(game.votes).length
+        : game?.phase === 'discuss' && (a.type === 'inquiry' || a.type === 'audit')
+          ? Object.keys(game.inquiryVotes).length
+          : 0
+    check(
       typeof body.version === 'number' &&
-      Number.isInteger(body.version) &&
-      body.version >= room.version - Object.keys(game.votes).length &&
-      body.version < room.version
-    check(body.version === room.version || parallelVote, stale, 409)
+        Number.isInteger(body.version) &&
+        body.version >= room.version - parallel &&
+        body.version <= room.version,
+      stale,
+      409,
+    )
     if (game) {
       check(body.gameId === game.id && body.step === game.step, stale, 409)
       switch (a.type) {
