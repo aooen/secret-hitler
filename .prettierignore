@@ -1,0 +1,9 @@
+dist/
+data/
+tmp/
+coverage/
+docs/.docusaurus/
+docs/build/
+public/licenses/
+public/art/
+bun.lock

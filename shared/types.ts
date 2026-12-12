@@ -1,0 +1,77 @@
+export type Party = 'liberal' | 'fascist'
+export type Role = Party | 'hitler'
+export type Vote = 'ja' | 'nein'
+export type Power = 'investigate' | 'special' | 'peek' | 'execute'
+export type Phase =
+  | 'countdown'
+  | 'reveal'
+  | 'first'
+  | 'nominate'
+  | 'vote'
+  | 'president'
+  | 'chancellor'
+  | 'veto'
+  | 'power'
+  | 'inspect'
+  | 'discuss'
+  | 'end'
+export type Player = { id: string; name: string }
+export type RoomInfo = { id: string; name: string; host: Player; count: number; playing: boolean }
+export type RoomView = RoomInfo & { players: Player[]; version: number; game: GameView | null }
+export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }
+
+export interface GameView {
+  id: string
+  phase: Phase
+  step: number // changes with the phase, but not with individual votes
+  deadline: number | null // server time, only countdown & reveal
+  round: number
+  president: string | null
+  chancellor: string | null
+  dead: string[]
+  eligible: string[] // valid targets for first, nominate or power
+  voted: string[]
+  votes: Record<string, Vote> // empty until all have voted
+  mine: Vote | null
+  role: Role | null // null during countdown
+  allies: { id: string; role: Role }[]
+  policies: Record<Party, number>
+  board: (Power | null)[] // 6 fascist policy powers
+  draw: number
+  discard: number
+  shuffles: number
+  tracker: number
+  hand: Party[] // private, includes peek cards during inspect
+  veto: 'available' | 'requested' | 'denied' | 'accepted' | null
+  power: Power | null
+  target: string | null
+  investigation: Party | null
+  enacted: Party | null // this round
+  chaos: boolean
+  winner: Party | null
+  reason: 'policies' | 'elected' | 'executed' | null
+  roles: Record<string, Role> // empty until game end
+}
+
+export type GameAction =
+  | { type: 'first' | 'nominate' | 'power'; target: string }
+  | { type: 'vote'; vote: Vote }
+  | { type: 'discard' | 'enact'; index: number; confirmed?: boolean }
+  | { type: 'veto' | 'ack' | 'next' }
+  | { type: 'resolve'; accept: boolean }
+export type Action =
+  | GameAction
+  | { type: 'name' | 'create'; name: string }
+  | { type: 'join'; id: string }
+  | { type: 'kick'; target: string }
+  | { type: 'reorder'; order: string[] }
+  | { type: 'leave' | 'start' | 'reset' }
+
+export type RequestBody = {
+  key: string
+  roomId?: string
+  version?: number
+  gameId?: string
+  step?: number
+  action: Action
+}

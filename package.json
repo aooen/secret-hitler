@@ -1,0 +1,46 @@
+{
+  "name": "secret-hitler",
+  "description": "A mobile-friendly, self-hosted social deduction game for 5–16 players.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aooen/secret-hitler.git"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "start": "bun server/index.ts",
+    "dev": "bun run build && bun --watch server/index.ts",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test ./tests",
+    "test:mobile": "bun run build && bun scripts/mobile.ts",
+    "test:table": "bun scripts/simulate.ts",
+    "lint": "eslint . --max-warnings 0",
+    "fmt": "prettier --write .",
+    "fmt:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@hono/bun": "1.0.3",
+    "hono": "^4.13.9"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@iconify-json/boxicons": "1.2.0",
+    "@iconify-json/lucide": "1.2.165",
+    "@tailwindcss/cli": "^4.1.13",
+    "@types/bun": "^1.2.22",
+    "eslint": "10.17.0",
+    "eslint-plugin-svelte": "3.24.1",
+    "globals": "16.5.0",
+    "playwright-core": "1.62.1",
+    "pretendard": "1.3.9",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
+    "svelte": "^5.39.6",
+    "svelte-check": "^4.3.2",
+    "tailwindcss": "^4.1.13",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

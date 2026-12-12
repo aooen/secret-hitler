@@ -1,0 +1,321 @@
+import { randomInt } from 'node:crypto'
+import { distribution, needsConfirmation, partyOf, powers } from '../shared/rules'
+import type { GameAction, GameView, Party, Phase, Player, Role } from '../shared/types'
+
+// Only the server persists this object. viewGame is the sole projection sent
+// to clients, including the host and eliminated players.
+export type Game = Omit<
+  GameView,
+  'eligible' | 'voted' | 'mine' | 'role' | 'allies' | 'draw' | 'discard' | 'investigation'
+> & {
+  draw: Party[]
+  discard: Party[]
+  lastGovernment: { president: string; chancellor: string } | null
+  investigated: string[]
+  specialAnchor: string | null
+}
+
+export class GameError extends Error {}
+
+function check(condition: unknown, message = '지금은 할 수 없는 행동이에요.'): asserts condition {
+  if (!condition) throw new GameError(message)
+}
+
+function shuffle<T>(items: T[]): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1)
+    ;[items[i], items[j]] = [items[j], items[i]]
+  }
+  return items
+}
+
+export function newGame(players: Player[], now: number): Game {
+  const count = distribution(players.length)
+  check(count.liberal > 0, '5명부터 16명까지 시작할 수 있어요.')
+  check(new Set(players.map((p) => p.id)).size === players.length)
+  const roles = shuffle<Role>([
+    ...Array(count.liberal).fill('liberal'),
+    ...Array(count.fascist).fill('fascist'),
+    'hitler',
+  ])
+  return {
+    id: crypto.randomUUID(),
+    phase: 'countdown',
+    step: 0,
+    deadline: now + 3000,
+    round: 1,
+    roles: Object.fromEntries(players.map(({ id }, i) => [id, roles[i]])),
+    president: null,
+    chancellor: null,
+    dead: [],
+    votes: {},
+    policies: { liberal: 0, fascist: 0 },
+    board: powers(players.length),
+    draw: shuffle<Party>([...Array(6).fill('liberal'), ...Array(11).fill('fascist')]),
+    discard: [],
+    hand: [],
+    shuffles: 0,
+    tracker: 0,
+    lastGovernment: null,
+    investigated: [],
+    specialAnchor: null,
+    veto: null,
+    power: null,
+    target: null,
+    enacted: null,
+    chaos: false,
+    winner: null,
+    reason: null,
+  }
+}
+
+function enter(g: Game, phase: Phase) {
+  g.phase = phase
+  g.step++
+}
+
+export function advance(g: Game, now: number): boolean {
+  if (g.deadline === null || now < g.deadline) return false
+  if (g.phase === 'countdown') {
+    enter(g, 'reveal')
+    // Keep the timeline even if no one was polling at the boundary.
+    g.deadline += 7000
+  }
+  if (now >= g.deadline) {
+    enter(g, 'first')
+    g.deadline = null
+  }
+  return true
+}
+
+function eligible(g: Game, players: Player[]): string[] {
+  const living = players.map((p) => p.id).filter((id) => !g.dead.includes(id))
+  switch (g.phase) {
+    case 'first':
+      return living
+    case 'nominate':
+      return living.filter(
+        (id) =>
+          id !== g.president &&
+          id !== g.lastGovernment?.chancellor &&
+          (living.length <= 5 || id !== g.lastGovernment?.president),
+      )
+    case 'power':
+      return living.filter(
+        (id) => id !== g.president && (g.power !== 'investigate' || !g.investigated.includes(id)),
+      )
+    default:
+      return []
+  }
+}
+
+function finish(g: Game, side: Party, reason: NonNullable<GameView['reason']>) {
+  g.winner = side
+  g.reason = reason
+  enter(g, 'end')
+}
+
+function replenish(g: Game, threshold: number) {
+  if (g.draw.length > threshold || !g.discard.length) return
+  g.draw = shuffle(g.draw.concat(g.discard))
+  g.discard = []
+  g.shuffles++
+}
+
+function enact(g: Game, policy: Party) {
+  g.enacted = policy
+  g.tracker = 0
+  const count = ++g.policies[policy]
+  if (count === (policy === 'liberal' ? 5 : 6)) return finish(g, policy, 'policies')
+
+  if (!g.chaos && policy === 'fascist') g.power = g.board[count - 1]
+  // Refill below three after a policy. If a peek precedes legislation,
+  // do the pre-session refill now so the president sees the actual top cards.
+  replenish(g, g.power === 'peek' ? 3 : 2)
+  enter(g, g.power === 'peek' ? 'inspect' : g.power ? 'power' : 'discuss')
+}
+
+function failure(g: Game) {
+  if (++g.tracker === 3) {
+    g.chaos = true
+    g.lastGovernment = null
+    enact(g, g.draw.shift()!)
+  } else {
+    // A veto may leave fewer than three cards. If it triggered chaos,
+    // that top card had to be enacted before recycling the discard pile.
+    replenish(g, 2)
+    enter(g, 'discuss')
+  }
+}
+
+function ballot(g: Game, population: number) {
+  const votes = Object.values(g.votes)
+  if (votes.length < population) return
+  if (votes.filter((v) => v === 'ja').length <= population / 2) return failure(g)
+
+  const chancellor = g.chancellor!
+  g.lastGovernment = { president: g.president!, chancellor }
+  if (g.policies.fascist >= 3 && g.roles[chancellor] === 'hitler') {
+    return finish(g, 'fascist', 'elected')
+  }
+  replenish(g, 3)
+  g.hand = g.draw.splice(0, 3)
+  enter(g, 'president')
+}
+
+function executive(g: Game, target: string) {
+  g.target = target
+  if (g.power === 'investigate') {
+    g.investigated.push(target)
+    return enter(g, 'inspect')
+  }
+  if (g.power === 'execute') {
+    g.dead.push(target)
+    if (g.roles[target] === 'hitler') return finish(g, 'liberal', 'executed')
+  }
+  enter(g, 'discuss')
+}
+
+function nextRound(g: Game, players: Player[]) {
+  if (g.power === 'special') {
+    g.specialAnchor = g.president
+    g.president = g.target
+  } else {
+    // Seat order is counterclockwise. Resume the clockwise rotation from
+    // the calling president after exactly one special election.
+    const anchor = g.specialAnchor ?? g.president
+    let index = players.findIndex((p) => p.id === anchor)
+    do {
+      index = (index + players.length - 1) % players.length
+    } while (g.dead.includes(players[index].id))
+    g.president = players[index].id
+    g.specialAnchor = null
+  }
+  g.round++
+  g.chancellor = null
+  g.votes = {}
+  g.veto = null
+  g.enacted = null
+  g.chaos = false
+  g.power = null
+  g.target = null
+  enter(g, 'nominate')
+}
+
+export function act(g: Game, players: Player[], hostId: string, actorId: string, action: GameAction): void {
+  check(players.some((p) => p.id === actorId))
+  const president = g.president === actorId
+  const chancellor = g.chancellor === actorId
+  switch (action.type) {
+    case 'first':
+    case 'nominate':
+    case 'power':
+      check(action.type === g.phase && (action.type === 'first' ? hostId === actorId : president))
+      check(eligible(g, players).includes(action.target), '선택할 수 없는 대상이에요.')
+      if (action.type === 'first') {
+        g.president = action.target
+        return enter(g, 'nominate')
+      }
+      if (action.type === 'nominate') {
+        g.chancellor = action.target
+        return enter(g, 'vote')
+      }
+      return executive(g, action.target)
+    case 'vote':
+      check(g.phase === 'vote' && !g.dead.includes(actorId))
+      check(action.vote === 'ja' || action.vote === 'nein')
+      check(!Object.hasOwn(g.votes, actorId), '이미 투표했어요.')
+      g.votes[actorId] = action.vote
+      return ballot(g, players.length - g.dead.length)
+    case 'discard':
+    case 'enact': {
+      const discard = action.type === 'discard'
+      check(discard ? g.phase === 'president' && president : g.phase === 'chancellor' && chancellor)
+      const { index } = action
+      check(Number.isInteger(index) && index >= 0 && index < g.hand.length)
+      check(
+        action.confirmed === true || !needsConfirmation(g.roles[actorId], g.hand, index),
+        '선택한 정책을 한 번 더 확인해 주세요.',
+      )
+      const [card] = g.hand.splice(index, 1)
+      if (discard) {
+        g.discard.push(card)
+        if (g.policies.fascist === 5) g.veto = 'available'
+        return enter(g, 'chancellor')
+      }
+      g.discard.push(...g.hand)
+      g.hand = []
+      if (g.veto === 'available') g.veto = null
+      return enact(g, card)
+    }
+    case 'veto':
+      check(g.phase === 'chancellor' && chancellor && g.veto === 'available')
+      g.veto = 'requested'
+      return enter(g, 'veto')
+    case 'resolve':
+      check(g.phase === 'veto' && president && typeof action.accept === 'boolean')
+      if (!action.accept) {
+        g.veto = 'denied'
+        return enter(g, 'chancellor')
+      }
+      g.veto = 'accepted'
+      g.discard.push(...g.hand)
+      g.hand = []
+      return failure(g)
+    case 'ack':
+      check(g.phase === 'inspect' && president)
+      return enter(g, 'discuss')
+    case 'next':
+      check(g.phase === 'discuss' && hostId === actorId)
+      return nextRound(g, players)
+    default:
+      throw new GameError('알 수 없는 행동이에요.')
+  }
+}
+
+export function viewGame(g: Game, players: Player[], actorId: string): GameView {
+  check(players.some((p) => p.id === actorId))
+  const role = g.phase === 'countdown' ? null : g.roles[actorId]
+  const knowsTeam = role === 'fascist' || (role === 'hitler' && players.length <= 6)
+  const allies = knowsTeam
+    ? players
+        .filter((p) => p.id !== actorId && g.roles[p.id] !== 'liberal')
+        .map((p) => ({ id: p.id, role: g.roles[p.id] }))
+    : []
+  const president = g.president === actorId
+  const inspect = g.phase === 'inspect' && president
+  const legislating =
+    (g.phase === 'president' && president) || (g.phase === 'chancellor' && g.chancellor === actorId)
+  return {
+    id: g.id,
+    phase: g.phase,
+    step: g.step,
+    deadline: g.deadline,
+    round: g.round,
+    president: g.president,
+    chancellor: g.chancellor,
+    dead: [...g.dead],
+    eligible: eligible(g, players),
+    voted: players.map((p) => p.id).filter((id) => Object.hasOwn(g.votes, id)),
+    votes: g.phase === 'vote' ? {} : { ...g.votes },
+    mine: g.votes[actorId] ?? null,
+    role,
+    allies,
+    policies: { ...g.policies },
+    board: [...g.board],
+    draw: g.draw.length,
+    discard: g.discard.length,
+    shuffles: g.shuffles,
+    tracker: g.tracker,
+    hand: legislating ? [...g.hand] : inspect && g.power === 'peek' ? g.draw.slice(0, 3) : [],
+    veto: g.veto,
+    power: g.power,
+    target: g.target,
+    investigation: inspect && g.power === 'investigate' ? partyOf(g.roles[g.target!]) : null,
+    enacted: g.enacted,
+    chaos: g.chaos,
+    winner: g.winner,
+    reason: g.reason,
+    roles: g.phase === 'end' ? { ...g.roles } : {},
+  }
+}

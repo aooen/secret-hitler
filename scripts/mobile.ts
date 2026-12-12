@@ -1,0 +1,172 @@
+// Run against an isolated Hono instance. No test endpoints or secrets in the app.
+import { strict as assert } from 'node:assert'
+import { chromium, type Locator, type APIRequestContext } from 'playwright-core'
+import { createApp } from '../server/index'
+import { normalizeBasePath } from '../server/config'
+import { Store } from '../server/store'
+import type { Action, Snapshot } from '../shared/types'
+
+let offset = 0
+const store = new Store(':memory:', () => Date.now() + offset)
+const path = normalizeBasePath(process.env.BASE_PATH)
+const app = createApp(store, path)
+const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch })
+const url = server.url.origin + path
+const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
+
+try {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    // Exercise the HTTP LAN path, where no service worker is available.
+    serviceWorkers: 'block',
+  })
+  const page = await context.newPage()
+  // Constrain the test browser to the local server and its bundled assets.
+  const escaped: string[] = []
+  await page.route('**/*', (route) => {
+    const request = new URL(route.request().url())
+    if (request.origin !== server.url.origin) return route.abort()
+    if (request.pathname !== path && !request.pathname.startsWith(path + '/')) escaped.push(request.pathname)
+    return route.continue()
+  })
+  page.setDefaultTimeout(7500)
+  const errors: Error[] = []
+  page.on('pageerror', (error) => errors.push(error))
+  const touch = await context.newCDPSession(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const tap = (name: string) => button(name).tap()
+  const seats = page.locator('.seat')
+
+  async function center(loc: Locator) {
+    const r = (await loc.boundingBox())!
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  }
+  async function drag(loc: Locator, destination?: Locator) {
+    const start = await center(loc)
+    const end = destination ? await center(destination) : { x: start.x, y: start.y - 100 }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+    if (destination) await page.waitForTimeout(470)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] })
+    await page.waitForTimeout(90)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  async function fit(width: number, height: number) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(350)
+    assert.equal(
+      await page.evaluate(() => {
+        const targets = document.querySelectorAll('.seat,.cards button,.ballots button,.header-info,.turn')
+        return [...targets].every((el) => {
+          const r = el.getBoundingClientRect()
+          return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+        })
+      }),
+      true,
+      `Controls leave ${width}×${height} viewport`,
+    )
+  }
+  const get = async (api: APIRequestContext): Promise<Snapshot> => (await api.get(url + '/api/state')).json()
+  async function send(api: APIRequestContext, action: Action) {
+    const { room } = await get(api)
+    const res = await api.post(url + '/api/action', {
+      data: {
+        action,
+        key: crypto.randomUUID(),
+        roomId: room?.id,
+        version: room?.version,
+        gameId: room?.game?.id,
+        step: room?.game?.step,
+      },
+    })
+    assert(res.ok(), await res.text())
+  }
+
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  assert.equal(page.url(), url + '/')
+  await page.locator('#name').fill('방장')
+  await tap('로비 입장')
+  await tap('방 만들기')
+  await page.getByPlaceholder('방 이름을 입력하세요').fill('닫을 방')
+  await tap('만들기')
+  await seats.first().waitFor()
+  const guest = await browser.newPage({ serviceWorkers: 'block' })
+  await guest.route('**/*', (route) =>
+    new URL(route.request().url()).origin === server.url.origin ? route.continue() : route.abort(),
+  )
+  await guest.goto(url, { waitUntil: 'domcontentloaded' })
+  await guest.locator('#name').fill('손님')
+  await guest.getByRole('button', { name: '로비 입장' }).click()
+  await guest.getByText('닫을 방').click()
+  await seats.nth(1).waitFor()
+  await tap('방 나가기')
+  await tap('방 닫기')
+  await guest.getByText('방장이 방을 닫았습니다.').waitFor()
+  await guest.getByText('아직 방이 없어요').waitFor()
+  await guest.close()
+  await tap('방 만들기')
+  await page.getByPlaceholder('방 이름을 입력하세요').fill('모바일 테스트 테이블')
+  await tap('만들기')
+  await seats.first().waitFor()
+  const roomId = (await get(context.request)).room!.id
+  const guests = await Promise.all(
+    Array.from({ length: 15 }, async (_, i) => {
+      const api = (await browser.newContext()).request
+      await send(api, { type: 'name', name: '참가자' + (i + 1) })
+      await send(api, { type: 'join', id: roomId })
+      return api
+    }),
+  )
+  await seats.nth(15).waitFor()
+  await fit(320, 568)
+  await drag(seats.first(), seats.nth(4))
+  await page.waitForFunction(() => document.querySelectorAll('.seat')[4]?.classList.contains('self'))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await seats.nth(15).waitFor()
+  assert.match(await seats.nth(4).innerText(), /방장/)
+  await tap('게임 시작')
+  await tap('시작하기')
+  await page.locator('.countdown').waitFor()
+  offset += 3100
+  await page.locator('.privacy').waitFor()
+  await tap('역할 닫기')
+  offset += 7200
+  await page.locator('.seat.self.selectable').tap()
+  await tap('확인')
+  await page.locator('.seat.selectable').first().tap()
+  await tap('확인')
+  await button('찬성').waitFor()
+  await fit(568, 320)
+  await fit(390, 844)
+  await drag(button('찬성'))
+  await page.getByText('투표 완료', { exact: false }).waitFor()
+  await context.setOffline(true)
+  await page.locator('.cover').waitFor()
+  await Promise.all(guests.map((api) => send(api, { type: 'vote', vote: 'ja' })))
+  await context.setOffline(false)
+  const cards = page.locator('.cards button')
+  await cards.nth(2).waitFor()
+  assert.equal(await page.locator('.ballot').count(), 16)
+  const hand = await cards.evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await cards.nth(2).waitFor()
+  assert.deepEqual(
+    await cards.evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+    hand,
+  )
+  await fit(320, 568)
+  await tap('정책 현황 확대')
+  await tap('닫기')
+  await cards.first().tap()
+  if (await button('버리기').count()) await tap('버리기')
+  await cards.first().waitFor({ state: 'detached' })
+  assert.equal((await get(context.request)).room!.game!.phase, 'chancellor')
+  assert.deepEqual(escaped, [])
+  assert.deepEqual(errors, [])
+  console.log('16명 · 터치 재배치와 투표 · 작은 화면 · 통신 복구 · 손패 복원 확인')
+} finally {
+  await browser.close()
+  server.stop(true)
+  store.close()
+}

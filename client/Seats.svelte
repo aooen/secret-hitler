@@ -1,0 +1,420 @@
+<script lang="ts">
+  import { onDestroy, type Snippet } from 'svelte'
+  import type { Player, RoomView } from '../shared/types'
+  import { send, busy, covered } from './session'
+  import Icon from './Icon.svelte'
+  let {
+    room,
+    me,
+    selecting,
+    pick,
+    children,
+  }: {
+    room: RoomView
+    me: Player
+    selecting: boolean
+    pick: (p: Player) => void
+    children: Snippet
+  } = $props()
+
+  let game = $derived(room.game)
+  let manage = $derived(!game && me.id === room.host.id)
+  let area: HTMLDivElement
+  let positions = $derived(seats(room.count))
+  let drag = $state<{ from: number; to: number; x: number; y: number; version: number } | null>(null)
+  let hold: ReturnType<typeof setTimeout> | undefined
+  let pointer = -1
+  let moved = false
+  let startX = 0,
+    startY = 0
+
+  function seats(n: number) {
+    // From the upper right, walk counterclockwise around the four edges.
+    const counts = [
+      [0, 0, 0, 0],
+      [1, 0, 0, 0],
+      [1, 0, 1, 0],
+      [1, 1, 0, 1],
+      [1, 1, 1, 1],
+      [1, 2, 1, 1],
+      [1, 2, 1, 2],
+      [2, 2, 1, 2],
+      [2, 2, 2, 2],
+      [2, 3, 1, 3],
+      [2, 3, 2, 3],
+      [2, 4, 1, 4],
+      [2, 4, 2, 4],
+      [2, 5, 1, 5],
+      [2, 5, 2, 5],
+      [3, 5, 2, 5],
+      [3, 5, 3, 5],
+    ][n]
+    return counts.flatMap((count, side) =>
+      Array.from({ length: count }, (_, i) => {
+        const pos = i - (count - 1) / 2
+        const step = count === 2 ? 33 : 26
+        const y = pos * Math.min(29, 75 / count)
+        if (side === 0) return { x: 50 - pos * step, y: 7 }
+        if (side === 1) return { x: 10, y: 50 + y }
+        if (side === 2) return { x: 50 + pos * step, y: 93 }
+        return { x: 90, y: 50 - y }
+      }),
+    )
+  }
+
+  function start(e: PointerEvent, index: number) {
+    moved = false
+    if (!manage || !e.isPrimary || e.button !== 0 || $busy) return
+    cancel()
+    pointer = e.pointerId
+    startX = e.clientX
+    startY = e.clientY
+    const version = room.version
+    ;(e.currentTarget as HTMLElement).setPointerCapture(pointer)
+    hold = setTimeout(() => {
+      if (version !== room.version) return
+      moved = true
+      drag = { from: index, to: index, x: 0, y: 0, version }
+    }, 380)
+  }
+  function move(e: PointerEvent) {
+    if (pointer !== e.pointerId) return
+    const x = e.clientX - startX,
+      y = e.clientY - startY
+    if (!drag) {
+      if (Math.hypot(x, y) > 12) {
+        cancel()
+        moved = true
+      }
+      return
+    }
+    const rect = area.getBoundingClientRect()
+    const dist = positions.map((s) =>
+      Math.hypot(
+        rect.left + (rect.width * s.x) / 100 - e.clientX,
+        rect.top + (rect.height * s.y) / 100 - e.clientY,
+      ),
+    )
+    const closest = Math.min(...dist)
+    const to = closest < Math.min(88, rect.width * 0.23) ? dist.indexOf(closest) : drag.from
+    drag = { ...drag, x, y, to }
+  }
+  function release(e: PointerEvent) {
+    if (pointer !== e.pointerId) return
+    if (drag && manage && drag.from !== drag.to && drag.version === room.version) {
+      const order = room.players.map((p) => p.id)
+      const { from, to } = drag
+      ;[order[from], order[to]] = [order[to], order[from]]
+      void send({ type: 'reorder', order })
+    }
+    cancel()
+  }
+  function cancel() {
+    clearTimeout(hold)
+    pointer = -1
+    drag = null
+  }
+  onDestroy(cancel)
+  $effect(() => {
+    if ($covered || (drag && room.version !== drag.version)) cancel()
+  })
+</script>
+
+<div class="stage" class:dense={room.count >= 11} bind:this={area}>
+  <div class="felt">
+    <div class="inset"></div>
+  </div>
+  <div class="center">{@render children()}</div>
+  {#each room.players as player, i (player.id)}
+    {@const host = player.id === room.host.id}
+    {@const self = player.id === me.id}
+    {@const dead = game?.dead.includes(player.id)}
+    {@const president = game?.president === player.id}
+    {@const chancellor = game?.chancellor === player.id}
+    {@const selectable = selecting && game?.eligible.includes(player.id)}
+    {@const voted = game?.phase === 'vote' && game.voted.includes(player.id)}
+    {@const vote = game?.votes[player.id]}
+    {@const held = drag?.from === i}
+    {@const target = drag?.to === i && !held}
+    <button
+      class="seat"
+      class:self
+      class:dead
+      class:held
+      class:target
+      class:selectable
+      class:faded={selecting && !selectable}
+      class:manage
+      aria-label={player.name +
+        (self ? ' · 나' : '') +
+        (host ? ' · 방장' : '') +
+        (president ? ' · 대통령' : chancellor ? ' · 수상' : '') +
+        (dead ? ' · 탈락' : '')}
+      style:left={positions[i].x + '%'}
+      style:top={positions[i].y + '%'}
+      style:--dx={(held ? drag!.x : 0) + 'px'}
+      style:--dy={(held ? drag!.y : 0) + 'px'}
+      disabled={!!game && (!selectable || $busy)}
+      onpointerdown={(e) => start(e, i)}
+      onpointermove={move}
+      onpointerup={release}
+      onpointercancel={cancel}
+      oncontextmenu={(e) => e.preventDefault()}
+      onclick={(e) => {
+        if (!moved || e.detail === 0) pick(player)
+        moved = false
+      }}
+    >
+      <span class="avatar">
+        {#if dead}
+          <Icon name="lucide:skull" size={19} />
+        {:else}
+          {[...player.name][0]}
+        {/if}
+        {#if host && !game}<i class="host"><Icon name="boxicons:crown-filled" size={16} /></i>{/if}
+        {#if self}<i class="me">나</i>{/if}
+        {#if voted}<i class="voted"><Icon name="lucide:check" size={13} /></i>{/if}
+      </span>
+      <span class="name">{player.name}</span>
+      {#if game}
+        <span class="tags">
+          {#if president || chancellor}
+            <span class="sign" class:president>{president ? '대통령' : '수상'}</span>
+          {/if}
+          {#if vote}<img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />{/if}
+        </span>
+      {/if}
+    </button>
+  {/each}
+</div>
+
+<style>
+  .stage {
+    --diameter: min(11.5cqw, 9cqh, 52px);
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    align-self: center;
+    width: min(100%, 67dvh, 500px);
+    container-type: size;
+  }
+  .dense {
+    --diameter: min(10.5cqw, 7cqh, 44px);
+  }
+  .felt {
+    position: absolute;
+    inset: 6.7% 9.4%;
+    background: radial-gradient(ellipse at 40% 42%, #434741, var(--dark) 68%, #2b2c2a);
+    border-radius: 23% / 15%;
+    box-shadow:
+      inset 0 0 0 2px #242522,
+      0 5px #222320,
+      0 10px 20px #39290726;
+  }
+  .felt::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0.17;
+    background: url('./grain.svg');
+  }
+  .inset {
+    position: absolute;
+    inset: 9px;
+    border: 1px solid #dbce9f70;
+    outline: 1px solid #dbce9f40;
+    outline-offset: -4px;
+    border-radius: inherit;
+  }
+  .center {
+    position: absolute;
+    inset: 17% 21.5%;
+    display: grid;
+    place-items: center;
+    color: var(--paper);
+    container-type: size;
+  }
+  .seat {
+    position: absolute;
+    width: 21%;
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy));
+    font-size: clamp(11px, min(3.55cqw, 2.6cqh), 15px);
+    line-height: 1.18;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    transition:
+      left 0.3s,
+      top 0.3s,
+      opacity 0.2s,
+      transform 0.2s;
+    -webkit-touch-callout: none;
+  }
+  .seat.manage {
+    touch-action: none;
+    cursor: grab;
+  }
+  .avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--diameter);
+    height: var(--diameter);
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    background: #f3e8cb;
+    font-weight: 900;
+    font-size: calc(var(--diameter) * 0.47);
+    box-shadow: 0 2px #262920;
+    color: var(--ink);
+  }
+  .self .avatar {
+    background: var(--orange);
+  }
+  .avatar i {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    font-style: normal;
+  }
+  .me,
+  .voted {
+    font-size: 10px;
+    right: -8px;
+    bottom: 0;
+    height: 17px;
+    width: 17px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 0 0 0 1px var(--paper);
+  }
+  .host {
+    left: -6px;
+    top: -6px;
+    color: var(--orange);
+    filter: drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink));
+  }
+  .voted {
+    left: -8px;
+    background: var(--teal);
+  }
+  .name {
+    margin-top: 3px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px 5px;
+    font-weight: 800;
+    border-radius: 5px;
+    background: var(--paper);
+  }
+  .tags {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: clamp(14px, 3.1cqh, 20px);
+    margin-top: 1px;
+  }
+  .sign {
+    background: var(--orange);
+    color: #271c0c;
+    border: 1px solid #342519;
+    border-radius: 3px;
+    padding: 1px 3px;
+    font-weight: 800;
+    font-size: clamp(9px, min(2.85cqw, 2.2cqh), 12px);
+    white-space: nowrap;
+  }
+  .president {
+    background: #72cec1;
+    color: #113a33;
+  }
+  .ballot {
+    height: 100%;
+    border-radius: 2px;
+    outline: 1px solid #fbf7eaa6;
+  }
+  .held {
+    cursor: grabbing;
+    transition: none;
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.24) rotate(-4deg);
+    filter: drop-shadow(0 8px 4px #0004);
+    z-index: 5;
+  }
+  .target .avatar,
+  .held .avatar,
+  .selectable .avatar {
+    outline: 3px solid var(--orange);
+    outline-offset: 2px;
+  }
+  .target .avatar {
+    background: var(--orange);
+  }
+  .selectable .avatar {
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  .dead .avatar {
+    background: #bebbae;
+  }
+  .dead .name {
+    text-decoration: line-through;
+  }
+  .faded {
+    filter: grayscale(1) brightness(0.84);
+  }
+  @media (orientation: landscape) and (max-height: 535px) {
+    .stage {
+      grid-row: 1/3;
+      grid-column: 1;
+      height: 100%;
+      width: min(100%, 100dvh);
+      justify-self: center;
+    }
+  }
+  @keyframes pulse {
+    50% {
+      outline-color: #ffbf69;
+      outline-offset: 3px;
+    }
+  }
+  @container (max-height:480px) {
+    .dense .seat {
+      --diameter: min(7cqh, 31px);
+      font-size: 11px;
+    }
+    .name {
+      padding: 0 3px;
+      margin-top: 2px;
+    }
+    .tags {
+      height: 13px;
+    }
+    .sign {
+      font-size: 9px;
+      padding: 0 2px;
+    }
+    .me,
+    .voted {
+      font-size: 9px;
+      height: 14px;
+      width: 14px;
+    }
+  }
+  @container (max-height:337px) {
+    .dense .seat {
+      --diameter: 18px;
+      font-size: 10px;
+    }
+    .dense .tags {
+      height: 11px;
+    }
+    .dense .name {
+      margin-top: 1px;
+    }
+  }
+</style>

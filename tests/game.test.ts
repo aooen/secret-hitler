@@ -1,0 +1,275 @@
+import { expect, test } from 'bun:test'
+import { act, advance, GameError, newGame, viewGame } from '../server/game'
+import { distribution, needsConfirmation } from '../shared/rules'
+import type { GameAction, Party } from '../shared/types'
+
+function seats(count: number) {
+  return Array.from({ length: count }, (_, i) => {
+    const id = String.fromCharCode(97 + i)
+    return { id, name: id.toUpperCase() }
+  })
+}
+
+function table(n = 6) {
+  const players = seats(n)
+  const g = newGame(players, 0)
+  advance(g, 10_000)
+  const { liberal } = distribution(n)
+  players.forEach(({ id }, i) => {
+    g.roles[id] = i < liberal ? 'liberal' : i === n - 1 ? 'hitler' : 'fascist'
+  })
+  const send = (id: string, action: GameAction) => act(g, players, 'a', id, action)
+  const view = (id = 'a') => viewGame(g, players, id)
+  const first = (target = 'a') => send('a', { type: 'first', target })
+  const next = () => send('a', { type: 'next' })
+  function elect(target: string, approvals = n) {
+    send(g.president!, { type: 'nominate', target })
+    for (const { id } of players) {
+      if (!g.dead.includes(id)) send(id, { type: 'vote', vote: approvals-- > 0 ? 'ja' : 'nein' })
+    }
+  }
+  function pass(policy: Party) {
+    g.hand[0] = policy
+    send(g.president!, { type: 'discard', index: 2, confirmed: true })
+    send(g.chancellor!, { type: 'enact', index: 0, confirmed: true })
+  }
+  return { g, view, send, first, next, elect, pass }
+}
+
+test('countdown hides all roles, reveal survives serialization and catches up after sleep', () => {
+  const players = seats(13)
+  const g = newGame(players, 100)
+  expect(advance(g, 3099)).toBe(false)
+  for (const { id } of players) {
+    expect(viewGame(g, players, id)).toMatchObject({ role: null, allies: [], roles: {} })
+  }
+  const asleep = JSON.parse(JSON.stringify(g))
+  expect(advance(g, 3100)).toBe(true)
+  expect(g.phase).toBe('reveal')
+  expect(g.deadline).toBe(10100)
+  expect(advance(g, 10099)).toBe(false)
+  expect(advance(g, 10100)).toBe(true)
+  expect(advance(asleep, 85_000)).toBe(true)
+  expect(asleep).toEqual(g)
+  expect(g.phase).toBe('first')
+  expect(advance(g, 86_000)).toBe(false)
+  expect(() => viewGame(g, players, 'outside')).toThrow(GameError)
+})
+
+test('seat allocations include a single Hitler, who sees teammates only with 5–6 seats', () => {
+  for (const n of [4, 17]) expect(() => newGame(seats(n), 0)).toThrow(GameError)
+  const allies = [1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5]
+  for (let n = 5; n <= 16; n++) {
+    const players = seats(n)
+    const g = newGame(players, 0)
+    advance(g, 3000)
+    const roles = Object.values(g.roles)
+    expect(roles.filter((role) => role === 'hitler')).toHaveLength(1)
+    expect(roles.filter((role) => role === 'fascist')).toHaveLength(allies[n - 5])
+    for (const { id } of players) {
+      const v = viewGame(g, players, id)
+      const knows = v.role === 'fascist' || (v.role === 'hitler' && n <= 6)
+      const expected = players.filter((p) => p.id !== id && g.roles[p.id] !== 'liberal')
+      expect(v.allies).toEqual(knows ? expected.map((p) => ({ id: p.id, role: g.roles[p.id] })) : [])
+      expect(v.roles).toEqual({})
+    }
+  }
+})
+
+test('only the host starts, votes stay private until the last ballot, ties fail', () => {
+  const { g, view, first, send, next } = table()
+  expect(() => send('b', { type: 'first', target: 'c' })).toThrow(GameError)
+  first('b')
+  expect(() => send('a', { type: 'nominate', target: 'c' })).toThrow(GameError)
+  expect(() => send('b', { type: 'nominate', target: 'b' })).toThrow(GameError)
+  send('b', { type: 'nominate', target: 'c' })
+  const step = g.step
+  for (const id of 'abcde') send(id, { type: 'vote', vote: id <= 'c' ? 'ja' : 'nein' })
+  expect(view('d')).toMatchObject({ step, votes: {}, mine: 'nein' })
+  expect(view('f')).toMatchObject({ step, votes: {}, mine: null })
+  expect(() => send('d', { type: 'vote', vote: 'ja' })).toThrow(GameError)
+  send('f', { type: 'vote', vote: 'nein' })
+  expect(view('f')).toMatchObject({ tracker: 1, phase: 'discuss', votes: { a: 'ja', d: 'nein' } })
+  expect(() => send('b', { type: 'next' })).toThrow(GameError)
+  next()
+  expect(g.president).toBe('a')
+  expect(view().eligible).toEqual(['b', 'c', 'd', 'e', 'f'])
+  expect(view().votes).toEqual({})
+})
+
+test('only elected officials are term-limited, with an exception at five living voters', () => {
+  const { g, view, first, elect, pass, next } = table()
+  first()
+  elect('b')
+  pass('liberal')
+  next()
+  expect(view().eligible).toEqual(['c', 'd', 'e'])
+  elect('d', 0)
+  next()
+  expect(view().eligible).toEqual(['c', 'd', 'f'])
+  g.dead.push('c')
+  expect(view().eligible).toEqual(['a', 'd', 'f'])
+})
+
+test('only the active official sees cards and risky choices need express confirmation', () => {
+  const { g, view, send, first, elect } = table()
+  first()
+  elect('b')
+  g.hand = ['liberal', 'fascist', 'fascist']
+  expect(view('b').hand).toEqual([])
+  expect(view().hand).toEqual(g.hand)
+  expect(() => send('b', { type: 'discard', index: 2 })).toThrow(GameError)
+  for (const index of [-1, 0.1, 3, 0]) {
+    expect(() => send('a', { type: 'discard', index })).toThrow(GameError)
+  }
+  expect(g.hand).toHaveLength(3)
+  send('a', { type: 'discard', index: 0, confirmed: true })
+  expect(view().hand).toEqual([])
+  expect(view('b').hand).toEqual(['fascist', 'fascist'])
+  expect(() => send('b', { type: 'veto' })).toThrow(GameError)
+  expect(() => send('b', { type: 'enact', index: 1 })).toThrow(GameError)
+  send('b', { type: 'enact', index: 1, confirmed: true })
+  expect(view()).toMatchObject({ discard: 2, enacted: 'fascist', tracker: 0 })
+  for (const role of ['fascist', 'hitler'] as const) {
+    expect(needsConfirmation(role, ['liberal', 'fascist', 'liberal'], 1)).toBe(true)
+    expect(needsConfirmation(role, ['fascist', 'fascist', 'liberal'], 1)).toBe(false)
+    expect(needsConfirmation(role, ['fascist', 'liberal'], 1)).toBe(true)
+  }
+})
+
+test('a third failure enacts the top policy without power and clears term limits', () => {
+  const { g, view, first, elect, pass, next } = table(9)
+  first()
+  elect('b')
+  pass('liberal')
+  g.draw[0] = 'fascist'
+  for (const tracker of [1, 2, 0]) {
+    next()
+    elect('c', 0)
+    expect(g.tracker).toBe(tracker)
+  }
+  expect(g).toMatchObject({ phase: 'discuss', chaos: true, enacted: 'fascist', power: null })
+  next()
+  expect(view().eligible).toContain('a')
+  expect(view().eligible).toContain('b')
+})
+
+test('investigation shows only party to president and forbids repeat targets', () => {
+  const { view, first, elect, pass, next, send } = table(9)
+  first('b')
+  elect('a')
+  pass('fascist')
+  expect(view().power).toBe('investigate')
+  expect(() => send('b', { type: 'power', target: 'b' })).toThrow(GameError)
+  send('b', { type: 'power', target: 'i' })
+  expect(view('b').investigation).toBe('fascist')
+  expect(view().investigation).toBeNull()
+  expect(() => send('a', { type: 'ack' })).toThrow(GameError)
+  send('b', { type: 'ack' })
+  expect(view('b').investigation).toBeNull()
+  next()
+  elect('c')
+  pass('fascist')
+  expect(view().eligible).not.toContain('i')
+  expect(view().eligible).toContain('b')
+  expect(() => send('a', { type: 'power', target: 'i' })).toThrow(GameError)
+})
+
+test('peek after refill shows the next actual hand and never consumes cards', () => {
+  const { g, view, first, elect, pass, send, next } = table()
+  first()
+  g.policies.fascist = 2
+  g.discard = g.draw.splice(6)
+  elect('b')
+  pass('fascist')
+  const top = view().hand
+  expect(top).toHaveLength(3)
+  expect(view()).toMatchObject({ phase: 'inspect', power: 'peek', shuffles: 1, discard: 0 })
+  expect(view('b').hand).toEqual([])
+  send('a', { type: 'ack' })
+  next()
+  elect('c')
+  expect(view('f').hand).toEqual(top)
+})
+
+test('special election returns to the regular rotation even for consecutive turns', () => {
+  for (const target of ['d', 'g']) {
+    const { g, first, elect, pass, next, send } = table(7)
+    first()
+    g.policies.fascist = 2
+    elect('b')
+    pass('fascist')
+    expect(g.power).toBe('special')
+    send('a', { type: 'power', target })
+    next()
+    expect(g.president).toBe(target)
+    elect('c', 0)
+    next()
+    expect(g.president).toBe('g')
+  }
+})
+
+test('eliminated host can advance discussion but cannot vote or hold office', () => {
+  const { g, first, elect, pass, next, send, view } = table()
+  first('b')
+  g.policies.fascist = 3
+  elect('c')
+  pass('fascist')
+  send('b', { type: 'power', target: 'a' })
+  expect(view().roles).toEqual({})
+  next()
+  expect(g.president).toBe('f')
+  expect(view().eligible).not.toContain('a')
+  send('f', { type: 'nominate', target: 'd' })
+  expect(() => send('a', { type: 'vote', vote: 'ja' })).toThrow(GameError)
+  for (const id of 'bcdef') send(id, { type: 'vote', vote: 'ja' })
+  expect(g.phase).toBe('president')
+})
+
+test('veto requires both officials, cannot repeat, and counts toward chaos', () => {
+  const { g, first, elect, view, send } = table()
+  first()
+  g.policies.fascist = 5
+  g.discard = g.draw.splice(4)
+  g.draw[3] = 'liberal'
+  elect('b')
+  send('a', { type: 'discard', index: 0, confirmed: true })
+  expect(view('b').veto).toBe('available')
+  send('b', { type: 'veto' })
+  expect(view('c').veto).toBe('requested')
+  expect(view().hand).toEqual([])
+  expect(() => send('b', { type: 'resolve', accept: true })).toThrow(GameError)
+  const pending = structuredClone(g)
+  send('a', { type: 'resolve', accept: false })
+  expect(view('b').hand).toHaveLength(2)
+  expect(() => send('b', { type: 'veto' })).toThrow(GameError)
+  send('b', { type: 'enact', index: 1, confirmed: true })
+  Object.assign(g, structuredClone(pending))
+  send('a', { type: 'resolve', accept: true })
+  expect(g).toMatchObject({ veto: 'accepted', tracker: 1, enacted: null, shuffles: 1 })
+  Object.assign(g, pending, { tracker: 2 })
+  send('a', { type: 'resolve', accept: true })
+  expect(g).toMatchObject({ veto: 'accepted', tracker: 0, chaos: true, enacted: 'liberal' })
+})
+
+test('all four victory routes end play and reveal the roster', () => {
+  for (const way of ['liberal', 'fascist', 'elected', 'executed'] as const) {
+    const { g, view, first, elect, pass, send, next } = table()
+    first()
+    g.policies = { liberal: 4, fascist: way === 'fascist' ? 5 : 3 }
+    elect(way === 'elected' ? 'f' : 'b')
+    if (way === 'elected') {
+      expect(g.draw).toHaveLength(17)
+    } else if (way === 'executed') {
+      pass('fascist')
+      send('a', { type: 'power', target: 'f' })
+    } else {
+      pass(way)
+    }
+    expect(g.phase).toBe('end')
+    expect(g.winner).toBe(way === 'liberal' || way === 'executed' ? 'liberal' : 'fascist')
+    expect(g.reason).toBe(way === 'executed' || way === 'elected' ? way : 'policies')
+    expect(view('b').roles).toEqual(g.roles)
+    expect(next).toThrow(GameError)
+  }
+})

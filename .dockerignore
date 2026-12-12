@@ -1,0 +1,12 @@
+*
+!Dockerfile
+!package.json
+!bun.lock
+!LICENSE
+!public/
+!client/
+!shared/
+!server/
+!scripts/
+scripts/*
+!scripts/build.ts

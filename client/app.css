@@ -1,0 +1,214 @@
+@import 'tailwindcss' source(none);
+@source "./client";
+
+@font-face {
+  font-family: Pretendard;
+  src: url('./pretendard.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --dark: #363835;
+  --darker: #2b2c2a;
+  --cream: #fff7d6;
+  --paper: #fbf7ea;
+  --ink: #2b2c2a;
+  --muted: #6d6b61;
+  --orange: #e8813a;
+  --fas: #c0391b;
+  --fas-dark: #c62f2a;
+  --line: #e2dccb;
+  --jade: #3b9892;
+  --teal: #216d68;
+  --safe-top: max(12px, env(safe-area-inset-top));
+  --safe-bottom: max(16px, env(safe-area-inset-bottom));
+  color: var(--ink);
+  background: var(--paper);
+  font-family: Pretendard, sans-serif;
+  letter-spacing: -0.025em;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+body,
+#app {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+button,
+a {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--jade);
+  outline-offset: 3px;
+}
+button {
+  font-weight: 700;
+}
+input {
+  user-select: text;
+  -webkit-user-select: text;
+  outline: none;
+  min-width: 0;
+  width: 100%;
+  font-size: 17px;
+  font-weight: 600;
+}
+input::placeholder {
+  font-weight: 500;
+  color: #948f81;
+}
+a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: url('./grain.svg') repeat;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0.15;
+}
+.primary,
+.secondary,
+.danger,
+.veto {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 16px;
+  width: 100%;
+  font-weight: 800;
+  font-size: 17px;
+  border-radius: 10px;
+  background: var(--orange);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px var(--ink);
+  letter-spacing: -0.02em;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+.secondary {
+  background: var(--paper);
+}
+.danger {
+  color: var(--paper);
+  background: var(--fas);
+}
+.veto {
+  background: #ffd667;
+}
+:is(.primary, .secondary, .danger, .veto):enabled:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+:is(.primary, .secondary, .danger, .veto):disabled {
+  filter: grayscale(1);
+  opacity: 0.47;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  :is(.primary, .secondary, .danger, .veto):enabled:hover {
+    filter: brightness(1.06);
+  }
+  .icon-btn:hover {
+    background: #0001;
+  }
+}
+.icon-btn {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 99px;
+}
+.muted {
+  color: var(--muted);
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 15px;
+  background: #fffef9;
+  height: 55px;
+  border: 1.8px solid var(--ink);
+  border-radius: 10px;
+}
+.field:focus-within {
+  box-shadow: 0 0 0 3px #3b989246;
+}
+.field input:focus-visible {
+  outline: none;
+}
+.eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.page {
+  width: min(100%, 580px);
+  margin-inline: auto;
+  height: 100dvh;
+  padding: var(--safe-top) clamp(14px, 4vw, 24px) var(--safe-bottom);
+  display: flex;
+  flex-direction: column;
+}
+.grain {
+  background-image: url('./grain.svg');
+}
+@keyframes pop-in {
+  from {
+    opacity: 0.1;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media (max-height: 660px) {
+  :root {
+    --safe-top: max(6px, env(safe-area-inset-top));
+    --safe-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .primary,
+  .secondary,
+  .danger,
+  .veto {
+    min-height: 43px;
+    font-size: 16px;
+  }
+}
