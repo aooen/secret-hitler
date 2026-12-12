@@ -225,7 +225,16 @@ try {
   const cards = page.locator('.cards button')
   await cards.nth(2).waitFor()
   assert.equal(await page.locator('.avatar .ballot').count(), 16)
-  assert.equal(await page.locator('.avatar .sign').count(), 2)
+  assert.equal(await page.locator('.name > .sign:first-child').count(), 2)
+  assert(
+    await page.locator('.avatar .ballot').evaluateAll((cards) =>
+      cards.every((card) => {
+        const seat = card.closest('.seat')!.getBoundingClientRect()
+        const r = card.getBoundingClientRect()
+        return Math.abs(r.left + r.right - seat.left - seat.right) < 2
+      }),
+    ),
+  )
   const cabinet = (await get(context.request)).room!
   const allies = cabinet.game!.allies
   assert.equal(await page.locator('.avatar .affiliation').count(), allies.length)

@@ -199,19 +199,11 @@
         moved = false
       }}
     >
-      <span class="avatar" class:badges={!!(role || president || chancellor || vote)} class:known={!!badge}>
+      <span class="avatar" class:badges={!!(role || vote)} class:known={!!badge}>
         {#if role}
           <span class="role {role}">{title}</span>
-        {:else if president || chancellor || vote}
-          {#if vote}<img
-              class="ballot"
-              class:withSign={president || chancellor}
-              src="./art/{vote}.png"
-              alt={vote === 'ja' ? '찬성' : '반대'}
-            />{/if}
-          {#if president || chancellor}
-            <span class="sign" class:president>{president ? '대통령' : '수상'}</span>
-          {/if}
+        {:else if vote}
+          <img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />
         {:else if dead}
           <Icon name="lucide:skull" size={17} />
         {:else}
@@ -221,7 +213,14 @@
         {#if voted}<i class="voted"><Icon name="lucide:check" size={13} /></i>{/if}
         {#if badge}<i id={'badge-' + player.id} class="affiliation {badge}">{shortRoles[badge]}</i>{/if}
       </span>
-      <span class="name"><PlayerName {player} compact /></span>
+      <span class="name">
+        {#if !role && (president || chancellor)}
+          <span class="sign" class:president>
+            {president ? '대' : '수'}<span>{president ? '통령' : '상'}</span>
+          </span>
+        {/if}
+        <PlayerName {player} compact />
+      </span>
     </button>
   {/each}
 </div>
@@ -334,6 +333,9 @@
     filter: drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink));
   }
   .name {
+    display: flex;
+    align-items: center;
+    gap: 2px;
     margin-top: 3px;
     max-width: 100%;
     padding: 1px 5px;
@@ -341,59 +343,57 @@
     border-radius: 5px;
     background: var(--paper);
   }
+  .name:has(.sign) {
+    padding: 0 2px 0 0;
+  }
   .self .name {
     background: #ffbf83;
   }
   .seat .badges {
     display: flex;
-    flex-direction: column;
     justify-content: center;
-    gap: 1px;
     border: 0;
     background: none;
     box-shadow: none;
     font-size: inherit;
-    width: 100%;
+    width: max-content;
   }
-  .badges .voted {
-    right: 0;
-  }
-  .badges .role {
-    margin-top: auto;
-  }
-  .sign,
-  .role {
+  .sign {
+    flex: none;
     background: var(--orange);
     color: #271c0c;
-    border: 1px solid #342519;
     border-radius: 4px;
-    padding: 2px 5px;
+    padding: 2px 3px;
+    font-size: clamp(9px, 2.55cqw, 12px);
+    line-height: 1;
     font-weight: 850;
     white-space: nowrap;
-    box-shadow: 0 1px var(--ink);
+  }
+  @container (max-width:390px) {
+    .sign span {
+      display: none;
+    }
   }
   .president {
     background: #72cec1;
     color: #113a33;
   }
   .ballot {
-    height: 90%;
+    height: 100%;
     width: auto;
+    max-width: none;
     border-radius: 2px;
     outline: 1px solid #fbf7eaa6;
-  }
-  .ballot.withSign {
-    height: 62%;
-  }
-  .ballot + .sign {
-    font-size: 0.91em;
-    padding: 0 4px;
   }
   .role {
     background: var(--fas);
     color: white;
-    border-color: var(--cream);
+    border: 1px solid var(--cream);
+    border-radius: 4px;
     padding: 3px 5px;
+    font-weight: 850;
+    white-space: nowrap;
+    box-shadow: 0 1px var(--ink);
   }
   .role.liberal {
     background: var(--teal);
@@ -405,7 +405,7 @@
   }
   .affiliation {
     bottom: -2px;
-    left: calc(50% + min(var(--diameter) * 0.24, 10px, 9.5cqw - 2em - 6px));
+    left: min(80%, calc(50% + 9.5cqw - 2em - 6px));
     color: white;
     background: var(--fas);
     border-radius: 4px;
@@ -426,17 +426,6 @@
   .known .voted {
     top: -8px;
     bottom: auto;
-  }
-  .known.badges {
-    padding-right: 22px;
-  }
-  .known.badges .affiliation {
-    left: auto;
-    right: 0;
-  }
-  .known .sign {
-    font-size: clamp(9px, 2.8cqw, 12px);
-    padding: 1px 2px;
   }
   .held {
     cursor: grabbing;
@@ -490,34 +479,11 @@
       padding: 0 3px;
       margin-top: 2px;
     }
-    .seat .badges {
-      flex-direction: row;
-      gap: 2px;
-    }
-    .badges .voted {
-      bottom: 45%;
-    }
-    .ballot.withSign {
-      height: min(90%, 5.8cqw);
-    }
-    .known.badges {
-      gap: 1px;
-      padding-right: 20px;
-    }
     .affiliation {
+      bottom: 0;
+      left: min(80%, calc(50% + 9.5cqw - 2em - 2px));
       padding: 2px 1px;
       font-size: 9px;
-    }
-    .known .sign {
-      font-size: 9px;
-      padding: 1px;
-    }
-    .known .ballot.withSign {
-      height: min(85%, 4.6cqw);
-    }
-    .ballot + .sign {
-      font-size: clamp(9px, 3cqw, 12px);
-      padding: 1px 2px;
     }
     .voted {
       height: 14px;
