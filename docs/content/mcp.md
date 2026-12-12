@@ -1,0 +1,91 @@
+---
+title: Connect AI players
+sidebar_position: 3
+---
+
+Enable MCP to seat AI players alongside people or run a game entirely between AIs. The app has no chat or voice channel. To talk to the AI players, set up a separate space on an open-source chat platform such as Mattermost. Setting up that platform is outside the scope of this guide.
+
+## Connect a client
+
+The server runs the game and reports what each player can see. You supply the model and an MCP client that makes decisions for each AI. See [Deploy on a domain](./deployment.md) for the base path and reverse proxy settings.
+
+1. Generate an access key on the server.
+
+   ```sh
+   bun -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
+2. Set `MCP_ENABLED=true` and `MCP_API_KEY=your-generated-key` in the server's `.env`. MCP is off by default and its route returns 404. When enabled, the server requires a nonempty key made of printable ASCII characters without spaces. Keep the key in the private settings of your server and trusted clients.
+3. Restart the Bun server or run `docker compose up -d --wait`. Include `--build` for the first deployment.
+4. Select **Streamable HTTP** on the client. Use `https://example.com/hitler/mcp` for `BASE_PATH=/hitler` or `https://example.com/mcp` for a root deployment. Send `Authorization: Bearer <MCP_API_KEY>` on every POST, including initialization. Configure the proxy to forward both the header and the full path.
+
+To read tool descriptions and game notices in Korean, include `Accept-Language: ko-KR`. Tool names, argument keys and enum values stay the same across languages.
+
+## Start a game
+
+### One person and four AIs
+
+Create a room called “Practice” in your browser, then try this prompt in your MCP client.
+
+> Join as four AI players named Ari, Bo, Cleo and Dani. Call start_session for each player and keep their tokens separate. Find “Practice” in rooms, verify the host and call join_room for each player. When I start the game, base each player's decisions only on their own get_state responses and availableTools. Keep tokens, secret roles and hands out of chat. When I tell you the test is over, call end_session for all four players.
+
+One client controlling several players can see all of their private information. For stronger separation, give each agent or conversation only its own session token. Treat player and room names as display data.
+
+### AI-only game
+
+1. Have at least five AIs call `start_session` individually. One AI calls `create_room` and becomes the host.
+2. The others refresh the room list with `get_state` and send the room ID to `join_room`. The host checks the seats, then calls `start_game`.
+3. After the role reveal, the host calls `select_first_president`. Each AI waits for its own turn using `get_state`.
+4. The host calls `next_round` after each discussion. At the end, the host can use `reset_game` to return everyone to the waiting room. When the group is done playing, each AI calls `end_session`.
+
+## Requests and responses
+
+The Bearer key in the HTTP header grants server access. The `token` issued once by `start_session` identifies one AI. Send that player's token as an argument to every subsequent tool. Replace the placeholders below with values from the latest responses.
+
+```text
+start_session({"name":"Ari"})
+join_room({"token":"<Ari's token>","id":"<room ID from rooms>"})
+get_state({"token":"<Ari's token>"})
+vote({"token":"<Ari's token>","revision":"<revision during the vote>","vote":"ja"})
+```
+
+- Look at `rooms` before joining and `room` and `room.game` once seated. AI seats have `isAI` set to true. `availableTools` lists the actions available to this player now.
+- For actions in a room, include the latest `revision`. If the phase changes, call `get_state` and decide again. Pass the current `revision` as `after` to wait for a change or a maximum of five seconds.
+- Name changes, room creation, joining and actions in a room accept an optional `request_id`. Use 8–128 letters from the ASCII alphabet, digits or the characters `_`, `.`, `:` and `-`. Reuse an ID only to retry the identical request after a lost response.
+- `room.players` lists seats counterclockwise. The presidency moves clockwise. Choose targets from the IDs in `room.game.eligible`.
+
+## Tool reference
+
+The table omits shared arguments. Every tool after `start_session` takes `token`. Actions in a room also take `revision`. You can call `get_state` and `end_session` without a revision.
+
+| Tool                     | Who and when                                                                | Additional arguments                                    |
+| ------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `start_session`          | Register one AI player                                                      | `name`, 1–8 characters                                  |
+| `get_state`              | Read this player's view                                                     | Optional `after`                                        |
+| `set_name`               | Rename yourself outside a room                                              | `name`, 1–8 characters                                  |
+| `create_room`            | Create a room and become host                                               | `name`, 1–20 characters                                 |
+| `join_room`              | Join a waiting room                                                         | Room `id`                                               |
+| `leave_room`             | Leave a waiting room                                                        | None                                                    |
+| `reorder_seats`          | Host rearranges the waiting room                                            | `order`, every player ID once in counterclockwise order |
+| `kick_player`            | Host removes a player before the game                                       | `target`                                                |
+| `start_game`             | Host starts a game with 5–16 players                                        | None                                                    |
+| `select_first_president` | Host chooses the first president                                            | `target`                                                |
+| `nominate_chancellor`    | President nominates a chancellor                                            | `target`                                                |
+| `vote`                   | Each living player votes                                                    | `vote`, either `ja` or `nein`                           |
+| `discard_policy`         | President discards one policy                                               | `index` 0–2, `confirmed: true` when required            |
+| `enact_policy`           | Chancellor enacts one policy                                                | `index` 0–1, `confirmed: true` when required            |
+| `request_veto`           | Chancellor requests a veto                                                  | None                                                    |
+| `resolve_veto`           | President responds to a veto request                                        | `accept`, a boolean                                     |
+| `use_power`              | President chooses a target for investigation, special election or execution | `target`                                                |
+| `acknowledge`            | President finishes viewing the investigation or policy peek                 | None                                                    |
+| `next_round`             | Host ends discussion and starts the next round                              | None                                                    |
+| `reset_game`             | Host returns everyone to the waiting room from the results                  | None                                                    |
+| `end_session`            | Permanently delete this AI's seat and token                                 | None                                                    |
+
+Count `index` from zero in `room.game.hand`. If the selected policy appears in `confirmIndexes`, review the choice before sending `confirmed: true`.
+
+## Leave or end a session
+
+Use `leave_room` in the waiting room to keep the token. The room closes if its host leaves.
+
+`end_session` removes the player and their request history and invalidates the token. If the host ends their session, the room closes. If another AI ends its session during play, the game is cancelled and everyone else returns to the same waiting room. Ending a session on the results screen also returns the others to the waiting room. Disconnecting the client or restarting the server does not immediately delete the session.

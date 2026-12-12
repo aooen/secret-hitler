@@ -4,9 +4,11 @@ English · [한국어](README.ko.md)
 
 A mobile web game for 5–16 people around one table, with a Korean interface. Players see their own secret roles and policy cards on their phones. Once installed, the game runs on a local network without internet access.
 
+[Enable MCP](https://ro.me.kr/hitler/docs/mcp/) for mixed games with people and AI players or for AI-only tables. An AI can host a room.
+
 ## Quick Start
 
-Run these commands from the repository root with [Bun](https://bun.sh/) 1.4.5.
+Run these commands from the repository root with [Bun](https://bun.sh/) 1.4.5 and [Node.js](https://nodejs.org/) 24 installed. The build includes the documentation.
 
 ```sh
 bun install --frozen-lockfile
@@ -37,7 +39,7 @@ For 5–10 players, follow the [original game](https://www.secrethitler.com/). L
 
 Use `bun lint`, `bun fmt`, `bun run check` and `bun run test` to check style, types and game logic. Run `bun run test:table` for an HTTP game simulation or `bun run test:mobile` with Chrome installed.
 
-For Docker, configure `.env` using [.env.example](.env.example) and run `docker compose up -d --build --wait`.
+For Docker, configure `.env` using [.env.example](.env.example) and run `docker compose up -d --build --wait`. Set the same `BASE_PATH` at build time and runtime. See the [deployment guide](https://ro.me.kr/hitler/docs/deployment/).
 
 ## License and credits
 

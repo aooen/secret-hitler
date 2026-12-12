@@ -1,0 +1,219 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { Database } from 'bun:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createApp } from '../server/index'
+import { mcpConfig } from '../server/config'
+import { Store } from '../server/store'
+import type { Snapshot } from '../shared/types'
+
+const endpoint = '/hitler/mcp'
+const auth = { enabled: true, apiKey: 'integration-test-key' }
+const headers = {
+  Authorization: 'Bearer ' + auth.apiKey,
+  Accept: 'application/json, text/event-stream',
+  'Content-Type': 'application/json',
+}
+let app: ReturnType<typeof createApp>
+let store: Store
+
+beforeEach(() => {
+  store = new Store(':memory:')
+  app = createApp(store, '/hitler', auth)
+})
+afterEach(() => store.close())
+
+async function rpc(method: string, params: object = {}) {
+  const response = await app.request(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+  expect(response.status).toBe(200)
+  expect(response.headers.get('cache-control')).toContain('no-store')
+  expect(response.headers.get('set-cookie')).toBeNull()
+  const packet = (await response.json()) as {
+    result: {
+      isError?: boolean
+      structuredContent?: object
+      content?: { text: string }[]
+      tools?: { name: string }[]
+    }
+  }
+  return packet.result
+}
+
+type View = Snapshot & { revision: string; availableTools: string[] }
+async function call<T = View>(name: string, args: object) {
+  const result = await rpc('tools/call', { name, arguments: args })
+  expect(result.isError, name).not.toBe(true)
+  expect(JSON.parse(result.content![0].text)).toEqual(result.structuredContent!)
+  return result.structuredContent as T
+}
+async function reject(name: string, args: object) {
+  const result = await rpc('tools/call', { name, arguments: args })
+  expect(result.isError).toBe(true)
+  expect(result.structuredContent).toBeUndefined()
+}
+const start = (name: string) => call<View & { token: string }>('start_session', { name })
+
+test('MCP is opt-in, scoped to BASE_PATH and authenticated on every request', async () => {
+  expect(mcpConfig({}).enabled).toBe(false)
+  expect(mcpConfig({ MCP_ENABLED: 'false', MCP_API_KEY: 'unused' }).enabled).toBe(false)
+  expect(mcpConfig({ MCP_ENABLED: 'true', MCP_API_KEY: auth.apiKey })).toEqual(auth)
+  const disabled = createApp(store, '/hitler', { enabled: false, apiKey: auth.apiKey })
+  expect((await disabled.request(endpoint, { method: 'POST', headers })).status).toBe(404)
+  expect(() => createApp(store, '/', { enabled: true, apiKey: ' ' })).toThrow('MCP_API_KEY')
+  expect((await app.request('/mcp', { method: 'POST', headers })).status).toBe(404)
+  for (const Authorization of ['', 'Basic abc', 'Bearer not-the-key']) {
+    const response = await app.request(endpoint, { method: 'POST', headers: { ...headers, Authorization } })
+    expect(response.status).toBe(401)
+    expect(response.headers.get('www-authenticate')).toContain('Bearer')
+    expect(await response.text()).not.toContain(auth.apiKey)
+  }
+  expect((await app.request(endpoint, { headers })).status).toBe(405)
+  expect(
+    (await app.request(endpoint, { method: 'POST', headers: { ...headers, Origin: 'https://other.test' } }))
+      .status,
+  ).toBe(403)
+  const { tools } = await rpc('tools/list')
+  expect(tools!.map((t) => t.name).sort()).toEqual(
+    [
+      'start_session',
+      'end_session',
+      'get_state',
+      'set_name',
+      'create_room',
+      'join_room',
+      'leave_room',
+      'start_game',
+      'kick_player',
+      'reorder_seats',
+      'select_first_president',
+      'nominate_chancellor',
+      'vote',
+      'discard_policy',
+      'enact_policy',
+      'request_veto',
+      'resolve_veto',
+      'use_power',
+      'acknowledge',
+      'next_round',
+      'reset_game',
+    ].sort(),
+  )
+})
+
+test('AI tokens and human cookies cannot impersonate one another', async () => {
+  const phone = store.read()
+  const human = phone.newToken!
+  await reject('get_state', { token: human })
+  await reject('end_session', { token: human })
+  await reject('set_name', { token: human, name: '공유' })
+  await reject('start_session', { name: '  ' })
+  const bot = await start('겨울')
+  expect(bot.token).not.toEqual(bot.me.id)
+  expect(store.read(bot.token).state!.me.isAI).toBe(false)
+  expect(() =>
+    store.submit(bot.token, { key: crypto.randomUUID(), action: { type: 'name', name: '비정상' } }),
+  ).toThrow()
+  await reject('get_state', { token: bot.me.id })
+  const humanView = store.submit(human, {
+    key: crypto.randomUUID(),
+    action: { type: 'name', name: '가을', isAI: true },
+  })
+  expect(humanView.me.isAI).toBe(false)
+  const renamed = await call('set_name', { token: bot.token, name: '눈' })
+  expect(renamed.me.name).toBe('눈')
+  expect(renamed.me.isAI).toBe(true)
+  expect(JSON.stringify(renamed)).not.toContain(bot.token)
+})
+
+test('kick, leave, retries and termination remain scoped to the indicated player', async () => {
+  const host = await start('봄')
+  const guest = await start('여름')
+  const created = await call('create_room', { token: host.token, name: '테스트' })
+  const join = { token: guest.token, id: created.room!.id }
+  const list = await call('get_state', { token: guest.token })
+  expect(list.rooms[0].host.isAI).toBe(true)
+  expect(JSON.stringify(list)).not.toContain(host.token)
+  const pending = call('get_state', { token: host.token, after: created.revision })
+  const joined = await call('join_room', join)
+  expect((await pending).room!.count).toBe(2)
+  await reject('start_game', { token: host.token, revision: created.revision })
+  await reject('kick_player', { token: guest.token, revision: joined.revision, target: host.me.id })
+  const kick = {
+    token: host.token,
+    revision: joined.revision,
+    target: guest.me.id,
+    request_id: crypto.randomUUID(),
+  }
+  expect((await call('kick_player', kick)).room!.count).toBe(1)
+  const back = await call('join_room', join)
+  expect((await call('kick_player', kick)).room!.count).toBe(2)
+  expect((await call('leave_room', { token: guest.token, revision: back.revision })).room).toBeNull()
+  await call('join_room', join)
+  await call('end_session', { token: guest.token })
+  await reject('get_state', { token: guest.token })
+  await reject('join_room', join)
+  expect((await call('get_state', { token: host.token })).room!.players).toEqual([host.me])
+  await call('end_session', { token: host.token })
+  expect(store.read().state!.rooms).toEqual([])
+})
+
+test('ending an AI midgame never leaves a blocking seat or a reusable token', async () => {
+  const host = await start('주인')
+  const bots = await Promise.all(['가', '나', '다', '라'].map(start))
+  const created = await call('create_room', { token: host.token, name: '연습' })
+  const id = created.room!.id
+  for (const { token } of bots) await call('join_room', { id, token })
+  const lobby = await call('get_state', { token: host.token })
+  const started = await call('start_game', { token: host.token, revision: lobby.revision })
+  expect(started.room!.game!.phase).toBe('countdown')
+  const ended = await call<ReturnType<Store['endAI']>>('end_session', { token: bots[0].token })
+  expect(ended).toEqual({ ended: true, gameCancelled: true, roomClosed: false })
+  const back = await call('get_state', { token: host.token })
+  expect(back.room!.game).toBeNull()
+  expect(back.room!.count).toBe(4)
+  await reject('get_state', { token: bots[0].token })
+  const replacement = await start('가')
+  const joined = await call('join_room', { token: replacement.token, id })
+  await call('start_game', { token: host.token, revision: joined.revision })
+  const closed = await call<ReturnType<Store['endAI']>>('end_session', { token: host.token })
+  expect(closed).toEqual({ ended: true, gameCancelled: true, roomClosed: true })
+  expect((await call('get_state', { token: replacement.token })).room).toBeNull()
+})
+
+test('existing human databases migrate, AI seats survive restart and receipts are erased on end', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sh-mcp-'))
+  const file = join(dir, 'test.sqlite')
+  try {
+    const legacy = new Database(file)
+    legacy.exec(`CREATE TABLE players (
+      id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
+      roomId TEXT REFERENCES rooms(id) ON DELETE SET NULL, seat INTEGER NOT NULL DEFAULT 0
+    )`)
+    legacy.close()
+    let db = new Store(file)
+    const human = db.read()
+    const ai = db.startAI('AI')
+    const room = db.submit(
+      ai.token,
+      { key: crypto.randomUUID(), action: { type: 'create', name: '유지' } },
+      'mcp',
+    )
+    db.close()
+    db = new Store(file)
+    expect(db.read(human.newToken).state!.me).toEqual(human.state!.me)
+    expect(db.readAI(ai.token).room).toEqual(room.room)
+    db.endAI(ai.token)
+    db.close()
+    const check = new Database(file, { readonly: true })
+    expect(check.query('SELECT * FROM players WHERE isAI=1').all()).toEqual([])
+    expect(check.query('SELECT * FROM receipts').all()).toEqual([])
+    check.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -4,9 +4,11 @@
 
 각자 휴대폰을 들고 한 테이블에서 즐기는 5~16인용 한국어 웹 게임입니다. 비밀 역할과 손패는 본인 화면에서만 보입니다. 서버와 플레이어가 같은 내부망에 있으면 설치 후 외부 인터넷 없이도 플레이할 수 있습니다.
 
+[MCP를 활성화](https://ro.me.kr/hitler/docs/ko/mcp/)하면 AI가 사람과 함께 플레이하거나 AI끼리 한 판을 진행할 수 있습니다. AI도 방장을 맡을 수 있습니다.
+
 ## 빠른 시작
 
-[Bun](https://bun.sh/) 1.4.5로 저장소 루트에서 실행하세요.
+[Bun](https://bun.sh/) 1.4.5와 [Node.js](https://nodejs.org/) 24를 설치한 뒤 저장소 루트에서 실행하세요. 문서도 함께 빌드됩니다.
 
 ```sh
 bun install --frozen-lockfile
@@ -37,7 +39,7 @@ bun start
 
 `bun lint`, `bun fmt`, `bun run check`, `bun run test`로 코드 스타일과 타입, 게임 규칙을 확인하세요. `bun run test:table`은 HTTP 게임을 시뮬레이션하고 `bun run test:mobile`은 설치된 Chrome을 사용합니다.
 
-[.env.example](.env.example)을 참고해 `.env`를 설정하고 `docker compose up -d --build --wait`로 배포할 수 있습니다.
+[.env.example](.env.example)을 참고해 `.env`를 설정하고 `docker compose up -d --build --wait`로 배포할 수 있습니다. `BASE_PATH`는 빌드와 실행 시 동일하게 설정하세요. [배포 가이드](https://ro.me.kr/hitler/docs/ko/deployment/)를 참고하세요.
 
 ## 라이선스와 자료 출처
 

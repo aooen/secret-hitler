@@ -3,6 +3,7 @@
   import { roles, policies } from './labels'
   import { busy, send } from './session'
   import Icon from './Icon.svelte'
+  import PlayerName from './PlayerName.svelte'
   let { game, players, me, host }: { game: GameView; players: Player[]; me: Player; host: boolean } = $props()
   let liberal = $derived(game.winner === 'liberal')
 </script>
@@ -28,7 +29,7 @@
   <div class="results">
     {#each players as p}
       <div class="member">
-        <span class="truncate">{p.name}{p.id === me.id ? ' (나)' : ''}</span>
+        <PlayerName player={p} self={p.id === me.id} compact />
         <strong class:teal={game.roles[p.id] === 'liberal'}>{roles[game.roles[p.id]]}</strong>
       </div>
     {/each}

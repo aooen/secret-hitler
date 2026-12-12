@@ -76,3 +76,6 @@ await Bun.write(
     .replace('__REVISION__', hash.digest('hex').slice(0, 16))
     .replace('/*__ASSETS__*/ []', JSON.stringify(['./', ...staticFiles])),
 )
+
+// Build the manual after the game shell so the service worker never preloads documentation.
+await import('./docs')

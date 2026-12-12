@@ -1,4 +1,6 @@
-FROM oven/bun:1.4.5 AS build
+FROM oven/bun:1.4.5 AS bun-runtime
+FROM node:24-bookworm-slim AS build
+COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
@@ -7,6 +9,10 @@ COPY public public
 COPY client client
 COPY shared shared
 COPY scripts/build.ts scripts/build.ts
+COPY server/config.ts server/config.ts
+COPY scripts/docs.ts scripts/docs.ts
+COPY docs docs
+ARG BASE_PATH=/
 RUN bun run build
 
 FROM oven/bun:1.4.5

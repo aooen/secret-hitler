@@ -10,3 +10,8 @@
 !scripts/
 scripts/*
 !scripts/build.ts
+
+!scripts/docs.ts
+!docs/
+docs/.docusaurus/
+docs/build/

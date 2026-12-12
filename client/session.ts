@@ -29,6 +29,14 @@ function update(snapshot: Snapshot, leave = false) {
     const stillOpen = snapshot.rooms.some((room) => room.id === previousId)
     flash(stillOpen ? '대기실에서 나왔습니다.' : '방장이 방을 닫았습니다.')
   }
+  if (
+    prev?.room?.game &&
+    prev.room.game.phase !== 'end' &&
+    snapshot.room?.id === prev.room.id &&
+    !snapshot.room.game
+  ) {
+    flash('AI가 세션을 종료해 대기실로 돌아왔습니다.')
+  }
   if (snapshot.room) named.set(true)
   if (!snapshot.me.name || (prev && prev.me.id !== snapshot.me.id)) named.set(false)
   lastSync = Date.now()

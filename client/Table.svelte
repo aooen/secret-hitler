@@ -2,6 +2,7 @@
   import type { RoomView, Player, GameView } from '../shared/types'
   import { busy, clockOffset, send, covered } from './session'
   import Icon from './Icon.svelte'
+  import PlayerName from './PlayerName.svelte'
   import Modal from './Modal.svelte'
   import Seats from './Seats.svelte'
   import Population from './Population.svelte'
@@ -174,7 +175,7 @@
           onclick={() => pick(player)}
         >
           <span class="muted">{index + 1}</span>
-          <span class="mr-auto">{player.name}{player.id === me.id ? ' (나)' : ''}</span>
+          <span class="mr-auto min-w-0"><PlayerName {player} self={player.id === me.id} /></span>
           {#if room.host.id === player.id}<Icon name="boxicons:crown-filled" size={17} />{/if}
           {#if g?.dead.includes(player.id)}<Icon name="lucide:skull" size={16} />{/if}
           {#if g?.president === player.id}대통령{:else if g?.chancellor === player.id}수상{/if}

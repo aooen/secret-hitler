@@ -1,12 +1,17 @@
 services:
   table:
-    build: .
+    build:
+      context: .
+      args:
+        BASE_PATH: '${BASE_PATH:-/}'
     image: secret-hitler:local
     restart: unless-stopped
     environment:
       BASE_PATH: '${BASE_PATH:-/}'
       PORT: '${PORT:-3000}'
       DATA_DIR: /data
+      MCP_ENABLED: '${MCP_ENABLED:-false}'
+      MCP_API_KEY: '${MCP_API_KEY:-}'
     ports:
       - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:${PORT:-3000}'
     volumes:

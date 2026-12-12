@@ -1,6 +1,8 @@
 // Run against an isolated Hono instance. No test endpoints or secrets in the app.
 import { strict as assert } from 'node:assert'
 import { chromium, type Locator, type APIRequestContext } from 'playwright-core'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { createApp } from '../server/index'
 import { normalizeBasePath } from '../server/config'
 import { Store } from '../server/store'
@@ -9,12 +11,25 @@ import type { Action, Snapshot } from '../shared/types'
 let offset = 0
 const store = new Store(':memory:', () => Date.now() + offset)
 const path = normalizeBasePath(process.env.BASE_PATH)
-const app = createApp(store, path)
+const apiKey = crypto.randomUUID()
+const app = createApp(store, path, { enabled: true, apiKey })
 const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch })
 const url = server.url.origin + path
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
+const mcp = new Client({ name: 'mobile-test', version: '1.0' })
 
 try {
+  await mcp.connect(
+    new StreamableHTTPClientTransport(new URL(url + '/mcp'), {
+      requestInit: { headers: { Authorization: 'Bearer ' + apiKey } },
+    }),
+  )
+  async function tool(name: string, args: Record<string, unknown>) {
+    const reply = await mcp.callTool({ name, arguments: args })
+    assert(!reply.isError, name)
+    assert(reply.structuredContent)
+    return reply.structuredContent as Record<string, unknown>
+  }
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -110,8 +125,16 @@ try {
   await tap('만들기')
   await seats.first().waitFor()
   const roomId = (await get(context.request)).room!.id
+  const bots = await Promise.all(
+    ['가람', '긴이름테스트로봇'].map(async (name) => {
+      const { token } = await tool('start_session', { name })
+      assert(typeof token === 'string')
+      await tool('join_room', { token, id: roomId })
+      return token
+    }),
+  )
   const guests = await Promise.all(
-    Array.from({ length: 15 }, async (_, i) => {
+    Array.from({ length: 13 }, async (_, i) => {
       const api = (await browser.newContext()).request
       await send(api, { type: 'name', name: '참가자' + (i + 1) })
       await send(api, { type: 'join', id: roomId })
@@ -120,6 +143,11 @@ try {
   )
   await seats.nth(15).waitFor()
   await fit(320, 568)
+  assert.equal(await page.locator('.seat [aria-label="AI"]').count(), 2)
+  assert.equal(await page.locator('.seat.self [aria-label="AI"]').count(), 0)
+  await tap('참가자 목록')
+  assert.equal(await page.locator('.roster [aria-label="AI"]').count(), 2)
+  await tap('닫기')
   await drag(seats.first(), seats.nth(4))
   await page.waitForFunction(() => document.querySelectorAll('.seat')[4]?.classList.contains('self'))
   await page.reload({ waitUntil: 'domcontentloaded' })
@@ -143,6 +171,12 @@ try {
   await page.getByText('투표 완료', { exact: false }).waitFor()
   await context.setOffline(true)
   await page.locator('.cover').waitFor()
+  await Promise.all(
+    bots.map(async (token) => {
+      const { revision } = await tool('get_state', { token })
+      await tool('vote', { token, revision, vote: 'ja' })
+    }),
+  )
   await Promise.all(guests.map((api) => send(api, { type: 'vote', vote: 'ja' })))
   await context.setOffline(false)
   const cards = page.locator('.cards button')
@@ -162,10 +196,15 @@ try {
   if (await button('버리기').count()) await tap('버리기')
   await cards.first().waitFor({ state: 'detached' })
   assert.equal((await get(context.request)).room!.game!.phase, 'chancellor')
+  for (const token of bots) await tool('end_session', { token })
+  await button('게임 시작').waitFor()
+  await page.locator('.seat [aria-label="AI"]').first().waitFor({ state: 'detached' })
+  assert.equal(await seats.count(), 14)
   assert.deepEqual(escaped, [])
   assert.deepEqual(errors, [])
-  console.log('16명 · 터치 재배치와 투표 · 작은 화면 · 통신 복구 · 손패 복원 확인')
+  console.log('16명 · AI 배지와 세션 정리 · 터치 재배치와 투표 · 작은 화면 · 통신 복구 · 손패 복원 확인')
 } finally {
+  await mcp.close()
   await browser.close()
   server.stop(true)
   store.close()

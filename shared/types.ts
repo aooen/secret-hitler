@@ -15,7 +15,7 @@ export type Phase =
   | 'inspect'
   | 'discuss'
   | 'end'
-export type Player = { id: string; name: string }
+export type Player = { id: string; name: string; isAI?: boolean }
 export type RoomInfo = { id: string; name: string; host: Player; count: number; playing: boolean }
 export type RoomView = RoomInfo & { players: Player[]; version: number; game: GameView | null }
 export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }

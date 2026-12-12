@@ -3,6 +3,7 @@
   import type { Player, RoomView } from '../shared/types'
   import { send, busy, covered } from './session'
   import Icon from './Icon.svelte'
+  import PlayerName from './PlayerName.svelte'
   let {
     room,
     me,
@@ -146,6 +147,7 @@
       class:faded={selecting && !selectable}
       class:manage
       aria-label={player.name +
+        (player.isAI ? ' · AI' : '') +
         (self ? ' · 나' : '') +
         (host ? ' · 방장' : '') +
         (president ? ' · 대통령' : chancellor ? ' · 수상' : '') +
@@ -175,7 +177,7 @@
         {#if self}<i class="me">나</i>{/if}
         {#if voted}<i class="voted"><Icon name="lucide:check" size={13} /></i>{/if}
       </span>
-      <span class="name">{player.name}</span>
+      <span class="name"><PlayerName {player} compact /></span>
       {#if game}
         <span class="tags">
           {#if president || chancellor}
@@ -304,9 +306,6 @@
   .name {
     margin-top: 3px;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     padding: 1px 5px;
     font-weight: 800;
     border-radius: 5px;

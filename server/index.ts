@@ -5,12 +5,13 @@ import { serveStatic } from '@hono/bun'
 import { bodyLimit } from 'hono/body-limit'
 import { getCookie, setCookie } from 'hono/cookie'
 import { GameError } from './game'
-import { normalizeBasePath } from './config'
+import { mcpConfig, normalizeBasePath } from './config'
+import { mcpHandler } from './mcp'
 import { RequestError, Store } from './store'
 
 const cookieName = 'sh_session'
 
-export function createApp(store: Store, path?: string) {
+export function createApp(store: Store, path?: string, mcp = mcpConfig()) {
   const base = normalizeBasePath(path)
   const api = base + '/api'
   const app = new Hono()
@@ -33,7 +34,9 @@ export function createApp(store: Store, path?: string) {
   })
   // Keep document-relative URLs inside this mount, even for a bare /hitler link.
   if (base) app.get(base, (c) => c.redirect(base + '/' + new URL(c.req.url).search, 308))
+  app.get(base + '/docs', (c) => c.redirect(base + '/docs/' + new URL(c.req.url).search, 308))
   app.get(base + '/health', (c) => c.text('ok'))
+  if (mcp.enabled) app.all(base + '/mcp', mcpHandler(store, mcp.apiKey))
 
   app.use(api + '/*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store')

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Player, RoomInfo } from '../shared/types'
   import Icon from './Icon.svelte'
+  import PlayerName from './PlayerName.svelte'
   import Modal from './Modal.svelte'
   import { busy, refresh, send } from './session'
   let { me, rooms }: { me: Player; rooms: RoomInfo[] } = $props()
@@ -53,10 +54,10 @@
           onclick={() => send({ type: 'join', id: room.id })}
           disabled={room.playing || room.count >= 16 || $busy}
         >
-          <span class="flex flex-1 flex-col gap-1.5">
+          <span class="flex min-w-0 flex-1 flex-col gap-1.5">
             <span class="text-lg font-extrabold">{room.name}</span>
             <span class="muted flex items-center gap-1.5 text-sm font-semibold">
-              <Icon name="boxicons:crown-filled" size={16} />{room.host.name}
+              <Icon name="boxicons:crown-filled" size={16} /><PlayerName player={room.host} />
             </span>
           </span>
           <span class="flex flex-col items-end gap-1">

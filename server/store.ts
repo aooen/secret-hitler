@@ -4,6 +4,7 @@ import type { Player, RequestBody, RoomInfo, Snapshot } from '../shared/types'
 import { act, advance, newGame, viewGame, type Game } from './game'
 
 type Member = Player & { roomId: string | null }
+type PlayerRow = { id: string; name: string; isAI: number }
 type RoomRow = { id: string; name: string; hostId: string; version: number; game: string | null }
 type Room = Omit<RoomRow, 'game'> & { game: Game | null; players: Player[] }
 
@@ -26,6 +27,11 @@ function check(
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const stale = '진행 상황이 바뀌었습니다. 다시 확인해 주세요.'
+const invalidToken = 'AI 세션 토큰을 확인해 주세요.'
+
+function player(row: PlayerRow): Player {
+  return { id: row.id, name: row.name, isAI: !!row.isAI }
+}
 
 function cleanName(input: string, max: number) {
   check(typeof input === 'string')
@@ -107,6 +113,7 @@ export class Store {
       );
       CREATE TABLE IF NOT EXISTS players (
         id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
+        isAI INTEGER NOT NULL DEFAULT 0,
         roomId TEXT REFERENCES rooms(id) ON DELETE SET NULL, seat INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS room_seats ON players(roomId, seat);
@@ -115,25 +122,81 @@ export class Store {
         PRIMARY KEY (player, key)
       ) WITHOUT ROWID;
     `)
+    // Older databases contain only browser sessions. Preserve their seats and games.
+    if (!this.db.query("SELECT 1 FROM pragma_table_info('players') WHERE name='isAI'").get()) {
+      this.db.exec('ALTER TABLE players ADD COLUMN isAI INTEGER NOT NULL DEFAULT 0')
+    }
   }
 
   close() {
     this.db.close()
   }
 
-  private member(token?: string) {
+  private member(token?: string, channel: 'browser' | 'mcp' = 'browser'): Member | null {
     if (!token) return null
+    const row = this.db
+      .query<PlayerRow & { roomId: string | null }, [string, number]>(
+        'SELECT id, name, roomId, isAI FROM players WHERE tokenHash = ? AND isAI = ?',
+      )
+      .get(sha256(token), Number(channel === 'mcp'))
+    return row ? { ...player(row), roomId: row.roomId } : null
+  }
+
+  startAI(name: string) {
+    const token = 'ai_' + randomBytes(32).toString('base64url')
+    const me: Member = { id: randomUUID(), name: cleanName(name, 8), isAI: true, roomId: null }
     return this.db
-      .query<Member, [string]>('SELECT id, name, roomId FROM players WHERE tokenHash = ?')
-      .get(sha256(token))
+      .transaction(() => {
+        this.db
+          .query('INSERT INTO players(id, tokenHash, name, isAI) VALUES (?, ?, ?, 1)')
+          .run(me.id, sha256(token), me.name)
+        return { token, state: this.snapshot(me, this.clock())! }
+      })
+      .immediate()
+  }
+
+  readAI(token: string) {
+    return this.db.transaction(() => {
+      const me = this.member(token, 'mcp')
+      check(me, invalidToken, 401)
+      return this.snapshot(me, this.clock())!
+    })()
+  }
+
+  endAI(token: string) {
+    // Only an explicit end_session revokes a seat. An HTTP disconnect has no effect.
+    return this.db
+      .transaction(() => {
+        const me = this.member(token, 'mcp')
+        check(me, invalidToken, 401)
+        let roomClosed = false
+        let gameCancelled = false
+        if (me.roomId) {
+          const room = this.load(me.roomId, this.clock())
+          roomClosed = room.hostId === me.id
+          gameCancelled = !!room.game && room.game.phase !== 'end'
+          if (roomClosed) {
+            this.db.query('DELETE FROM rooms WHERE id = ?').run(room.id)
+          } else {
+            // Keeping a half-dealt game would stall the vote or orphan its current office.
+            room.game = null
+            this.save(room)
+          }
+        }
+        this.db.query('DELETE FROM receipts WHERE player = ?').run(me.id)
+        this.db.query('DELETE FROM players WHERE id = ?').run(me.id)
+        return { ended: true, roomClosed, gameCancelled }
+      })
+      .immediate()
   }
 
   private load(id: string, now: number): Room {
     const row = this.db.query<RoomRow, [string]>('SELECT * FROM rooms WHERE id = ?').get(id)
     check(row, '이미 닫힌 방입니다.', 409)
     const players = this.db
-      .query<Player, [string]>('SELECT id, name FROM players WHERE roomId = ? ORDER BY seat')
+      .query<PlayerRow, [string]>('SELECT id, name, isAI FROM players WHERE roomId = ? ORDER BY seat')
       .all(id)
+      .map(player)
     const room: Room = { ...row, players, game: row.game ? JSON.parse(row.game) : null }
     // Deadlines live in SQLite, so a sleeping table or process restart cannot stall a phase.
     if (room.game && advance(room.game, now)) this.save(room)
@@ -155,13 +218,14 @@ export class Store {
           name: string
           hostId: string
           hostName: string
+          hostAI: number
           count: number
           playing: number
         },
         []
       >(
         `
-      SELECT r.id, r.name, r.hostId, h.name AS hostName, count(*) AS count, r.game IS NOT NULL AS playing
+      SELECT r.id, r.name, r.hostId, h.name AS hostName, h.isAI AS hostAI, count(*) AS count, r.game IS NOT NULL AS playing
       FROM rooms r JOIN players h ON h.id = r.hostId JOIN players p ON p.roomId = r.id
       GROUP BY r.id ORDER BY r.rowid DESC
     `,
@@ -170,14 +234,14 @@ export class Store {
       .map((r) => ({
         id: r.id,
         name: r.name,
-        host: { id: r.hostId, name: r.hostName },
+        host: { id: r.hostId, name: r.hostName, isAI: !!r.hostAI },
         count: r.count,
         playing: !!r.playing,
       }))
   }
 
   private snapshot(member: Member, now: number, roomId?: string, version?: number): Snapshot | null {
-    const me = { id: member.id, name: member.name }
+    const me = { id: member.id, name: member.name, isAI: !!member.isAI }
     if (!member.roomId) return { me, now, room: null, rooms: this.list() }
     const room = this.load(member.roomId, now)
     if (room.id === roomId && room.version === version) return null
@@ -212,14 +276,14 @@ export class Store {
     })()
   }
 
-  submit(token: string | undefined, input: unknown): Snapshot {
+  submit(token: string | undefined, input: unknown, channel: 'browser' | 'mcp' = 'browser'): Snapshot {
     const body = parseRequest(input)
     // A commit includes the receipt, seat changes, all decisions and the shuffled deck.
     // On a lost response, return the current private view without replaying a historical hand.
     return this.db
       .transaction(() => {
-        const member = this.member(token)
-        check(member, '세션을 다시 확인해 주세요.', 401)
+        const member = this.member(token, channel)
+        check(member, channel === 'mcp' ? invalidToken : '세션을 다시 확인해 주세요.', 401)
         const now = this.clock()
         const digest = sha256(JSON.stringify(body))
         const receipt = this.db
@@ -235,7 +299,7 @@ export class Store {
             .query('INSERT INTO receipts(player, key, digest) VALUES (?, ?, ?)')
             .run(member.id, body.key, digest)
         }
-        return this.snapshot(this.member(token)!, now)!
+        return this.snapshot(this.member(token, channel)!, now)!
       })
       .immediate()
   }

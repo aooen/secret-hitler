@@ -11,3 +11,12 @@ export function normalizeBasePath(value = '/') {
   }
   return path
 }
+
+export type MCPConfig = { enabled: boolean; apiKey?: string }
+
+export function mcpConfig(env = process.env): MCPConfig {
+  return {
+    enabled: env.MCP_ENABLED?.trim().toLowerCase() === 'true',
+    apiKey: env.MCP_API_KEY,
+  }
+}
