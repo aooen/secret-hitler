@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { act, advance, GameError, newGame, restoreGame, viewGame } from '../server/game'
 import { distribution, needsConfirmation } from '../shared/rules'
+import { defaultModes } from '../shared/modes'
 import type { GameAction, Party } from '../shared/types'
 
 function seats(count: number) {
@@ -233,6 +234,55 @@ test('public investigation requires consent and persists for all without reveali
       expect(view().publicInvestigations).toEqual([{ round: 1, target, party }])
       expect(restoreGame(JSON.stringify(g)).publicInvestigations).toEqual(view().publicInvestigations)
     }
+})
+
+test('audit is a private extra office for one liberal, never a new party', () => {
+  const players = seats(13)
+  const g = newGame(players, 0, { ...defaultModes, auditOffice: true })
+  expect(g.roles[g.auditor!]).toBe('liberal')
+  expect(viewGame(g, players, g.auditor!).audit).toBeNull()
+  advance(g, 3000)
+  for (const { id } of players) {
+    const v = viewGame(g, players, id)
+    expect(!!v.audit).toBe(id === g.auditor)
+    expect(v.auditor).toBeNull()
+    expect(v).not.toHaveProperty('discards')
+  }
+})
+
+test('only the living independent auditor can read two actual discards from different governments', () => {
+  const { g, first, elect, pass, send, view, next } = table()
+  g.modes.auditOffice = true
+  g.auditor = 'd'
+  first()
+  elect('b')
+  g.hand = ['liberal', 'fascist', 'liberal']
+  pass('liberal')
+  const audit = { type: 'audit', office: 'president' } as const
+  const observer = view('c')
+  expect(() => send('c', audit)).toThrow()
+  send('d', audit)
+  expect(view('c')).toEqual(observer)
+  expect(view('d').audit?.reports[0]).toMatchObject({ discard: 'liberal', target: 'a' })
+  expect(() => send('d', audit)).toThrow()
+  next()
+  elect('c')
+  g.hand = ['liberal', 'fascist', 'liberal']
+  pass('liberal')
+  send('d', { type: 'audit', office: 'chancellor' })
+  expect(view('d').audit?.reports[1]).toMatchObject({ discard: 'fascist', target: 'c' })
+  expect(view('d').audit?.remaining).toBe(0)
+  expect(restoreGame(JSON.stringify(g)).auditReports).toEqual(g.auditReports)
+  next()
+  elect('a')
+  pass('liberal')
+  expect(() => send('d', audit)).toThrow()
+  g.auditReports = []
+  g.auditor = 'a'
+  expect(() => send('a', audit)).toThrow()
+  g.auditor = 'd'
+  g.dead.push('d')
+  expect(() => send('d', audit)).toThrow()
 })
 
 test('secret ballots expose totals only after voting and never publish ballots at victory', () => {

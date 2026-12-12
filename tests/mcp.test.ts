@@ -103,6 +103,7 @@ test('MCP is opt-in, scoped to BASE_PATH and authenticated on every request', as
       'next_round',
       'reset_game',
       'set_balance_modes',
+      'audit_government',
     ].sort(),
   )
 })

@@ -12,6 +12,7 @@
   import Board from './Board.svelte'
   import Turn from './Turn.svelte'
   import Role from './Role.svelte'
+  import Audit from './Audit.svelte'
   import Results from './Results.svelte'
   import Announcement from './Announcement.svelte'
 
@@ -22,7 +23,9 @@
   let selecting = $derived(
     !!g && ((g.phase === 'first' && host) || ((g.phase === 'nominate' || g.phase === 'power') && acting)),
   )
-  let modal = $state<'leave' | 'start' | 'list' | 'player' | 'kick' | 'target' | 'modes' | null>(null)
+  let modal = $state<'leave' | 'start' | 'list' | 'player' | 'kick' | 'target' | 'modes' | 'audit' | null>(
+    null,
+  )
   let activeModes = $derived(modes.filter((m) => room.modes[m.key]))
   let selected = $state<Player | null>(null)
   let openRole = $state(false)
@@ -67,7 +70,10 @@
     }
   })
   $effect(() => {
-    if ($covered) openRole = false
+    if ($covered) {
+      openRole = false
+      if (modal === 'audit') modal = null
+    }
   })
   function close() {
     modal = null
@@ -155,10 +161,20 @@
     {#key seconds}<strong>{seconds}</strong>{/key}
   </div>
 {:else if g?.role && openRole && g.phase !== 'end'}
-  <Role game={g} players={room.players} end={() => (openRole = false)} />
+  <Role
+    game={g}
+    players={room.players}
+    end={() => (openRole = false)}
+    audit={() => {
+      openRole = false
+      modal = 'audit'
+    }}
+  />
 {/if}
 
-{#if modal === 'modes' && !g}
+{#if modal === 'audit' && g?.audit}
+  <Audit game={g} players={room.players} {close} />
+{:else if modal === 'modes' && !g}
   <BalanceModes settings={room.modes} {host} {close} />
 {:else if modal === 'start' || modal === 'leave'}
   {@const start = modal === 'start'}
@@ -223,7 +239,7 @@
               class="shrink-0"
               style:color={g.roles[player.id] === 'liberal' ? 'var(--teal)' : 'var(--fas)'}
             >
-              {roles[g.roles[player.id]]}
+              {g.auditor === player.id ? '감찰관' : roles[g.roles[player.id]]}
             </strong>
           {:else}
             {#if g?.president === player.id}대통령{:else if g?.chancellor === player.id}수상{/if}

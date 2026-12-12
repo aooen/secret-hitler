@@ -94,6 +94,9 @@ function parseRequest(input: unknown): RequestBody {
     case 'vote':
       check(action.vote === 'ja' || action.vote === 'nein')
       break
+    case 'audit':
+      check(action.office === 'president' || action.office === 'chancellor')
+      break
     case 'discard':
     case 'enact':
       check(
@@ -275,7 +278,9 @@ export class Store {
     const me = { id: member.id, name: member.name, isAI: !!member.isAI }
     if (!member.roomId) return { me, now, room: null, rooms: this.list() }
     const room = this.load(member.roomId, now)
-    if (room.id === roomId && room.version === version) return null
+    const privateReport =
+      room.game?.auditor === me.id && room.game.auditReports.at(-1)?.round === room.game.round
+    if (room.id === roomId && room.version === version && !privateReport) return null
     const { id, name, players, game } = room
     return {
       me,
@@ -403,6 +408,11 @@ export class Store {
           throw new RequestError('게임 진행 중에는 사용할 수 없습니다.')
         default:
           act(game, players, room.hostId, member.id, a)
+      }
+      // A private audit must not change the public revision or reveal its timing.
+      if (a.type === 'audit') {
+        this.db.query('UPDATE rooms SET game = ? WHERE id = ?').run(JSON.stringify(game), room.id)
+        return
       }
     } else {
       check(!body.gameId && body.step == null, stale, 409)

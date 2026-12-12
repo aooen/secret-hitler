@@ -17,6 +17,12 @@ export const modes = [
     description:
       '정부 신임 투표가 끝나면 찬성·반대 합계만 발표합니다. 게임이 끝나도 개인별 투표 내역은 공개하지 않습니다.',
   },
+  {
+    key: 'auditOffice',
+    title: '위대한 감사부 모드',
+    description:
+      '자유당원 한 명이 비밀 감찰관이 됩니다. 생존 중 토론할 때 내 역할에서 대통령이나 수상의 폐기 카드 한 장을 확인할 수 있습니다. 한 정부당 한 번, 한 판에 두 번까지 가능하며 본인이 속한 정부와 자동 시행은 제외합니다.',
+  },
 ] as const
 export type Modes = Record<(typeof modes)[number]['key'], boolean>
 export const defaultModes = Object.fromEntries(modes.map((m) => [m.key, false])) as Modes

@@ -147,6 +147,7 @@
     {@const voted = game?.phase === 'vote' && game.voted.includes(player.id)}
     {@const vote = game?.votes[player.id]}
     {@const role = game?.phase === 'end' ? game.roles[player.id] : null}
+    {@const title = role && (game?.auditor === player.id ? '감찰관' : roles[role])}
     {@const held = drag?.from === i}
     {@const target = drag?.to === i && !held}
     <button
@@ -164,7 +165,7 @@
         self && '나',
         host && '방장',
         dead && '탈락',
-        role ? roles[role] : president ? '대통령' : chancellor ? '수상' : '',
+        title || (president ? '대통령' : chancellor ? '수상' : ''),
         !role && vote && (vote === 'ja' ? '찬성' : '반대'),
       ]
         .filter(Boolean)
@@ -186,7 +187,7 @@
     >
       <span class="avatar" class:badges={!!(role || president || chancellor || vote)}>
         {#if role}
-          <span class="role {role}">{roles[role]}</span>
+          <span class="role {role}">{title}</span>
         {:else if president || chancellor || vote}
           {#if vote}<img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />{/if}
           {#if president || chancellor}

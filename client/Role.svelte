@@ -4,7 +4,12 @@
   import { roles } from './labels'
   import { secretNotice } from '../shared/modes'
   import { clockOffset } from './session'
-  let { game, players, end }: { game: GameView; players: Player[]; end: () => void } = $props()
+  let {
+    game,
+    players,
+    end,
+    audit,
+  }: { game: GameView; players: Player[]; end: () => void; audit: () => void } = $props()
   let until = $state(0),
     closing = $state(false)
   let inFlight = false
@@ -28,8 +33,12 @@
 <button class="privacy" class:closing onclick={hide} aria-label="역할 닫기">
   <span class="secret">
     <span class="subtitle">나의 비밀 역할</span>
-    <strong>{game.role && roles[game.role]}</strong>
+    <strong>{game.audit ? '감찰관' : game.role && roles[game.role]}</strong>
     <span class="allies">
+      {#if game.audit}
+        <span>자유당 소속 · 비밀 감사 {game.audit.remaining}회 남음</span>
+        <span class="text-sm">토론 중 이 봉투에서 폐기 카드를 확인할 수 있어요.</span>
+      {/if}
       {#each ['hitler', 'fascist'] as role}
         {@const friends = game.allies.filter((a) => a.role === role)}
         {#if friends.length}
@@ -46,6 +55,11 @@
   </span>
   <span class="hint">화면을 누르면 닫힙니다</span>
 </button>
+{#if !closing && game.audit && (game.audit.canAudit || game.audit.reports.length)}
+  <button class="audit-link" onclick={audit}>
+    {game.audit.canAudit ? '정부 감사하기' : '기밀 감사 보고서'}
+  </button>
+{/if}
 
 <style>
   .privacy {
@@ -93,6 +107,24 @@
   }
   b {
     margin-right: 8px;
+  }
+  .audit-link {
+    position: fixed;
+    z-index: 31;
+    top: 61dvh;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    border: 1px solid;
+    border-radius: 10px;
+    padding: 10px 18px;
+    background: var(--paper);
+  }
+  @media (max-height: 450px) {
+    .audit-link {
+      top: 74dvh;
+      padding: 6px 14px;
+    }
   }
   @media (max-height: 450px) {
     .secret {

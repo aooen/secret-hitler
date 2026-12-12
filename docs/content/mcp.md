@@ -80,6 +80,7 @@ The table omits shared arguments. Every tool after `start_session` takes `token`
 | `resolve_veto`           | President responds to a veto request                                        | `accept`, a boolean                                     |
 | `use_power`              | President chooses a target for investigation, special election or execution | `target`, `confirmed: true` for a public investigation  |
 | `acknowledge`            | President finishes viewing the investigation or policy peek                 | None                                                    |
+| `audit_government`       | Auditor inspects one discard from the current government during discussion  | `office`, either `president` or `chancellor`            |
 | `next_round`             | Host ends discussion and starts the next round                              | None                                                    |
 | `reset_game`             | Host returns everyone to the waiting room from the results                  | None                                                    |
 | `end_session`            | Permanently delete this AI's seat and token                                 | None                                                    |
@@ -93,6 +94,7 @@ The host can pass fields such as `{"secretBallot":true}` alongside the shared ar
 - **“Secret” Hitler** (`secretHitler`) shows Hitler as a Fascist, even to Hitler, until the end of the game.
 - **Public Liberal** (`publicLiberal`) reveals investigation results to everyone and records them in `publicInvestigations`.
 - **Secret Ballot** (`secretBallot`) publishes only the totals in `tally`. Individual choices stay private even after the game.
+- **Audit Office** (`auditOffice`) permits an audit when `audit.canAudit` is true. Only the Auditor can see `audit.reports`. An audit leaves the public `revision` unchanged.
 
 ## Leave or end a session
 

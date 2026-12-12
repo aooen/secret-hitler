@@ -62,7 +62,7 @@ function available({ me, room }: Snapshot): string[] {
     case 'inspect':
       return president ? ['acknowledge'] : []
     case 'discuss':
-      return host ? ['next_round'] : []
+      return [...(g.audit?.canAudit ? ['audit_government'] : []), ...(host ? ['next_round'] : [])]
     case 'end':
       return host ? ['reset_game'] : []
     default:
@@ -101,6 +101,10 @@ function describe(state: Snapshot) {
   const modeNotices = modes
     .filter((m) => state.room?.modes[m.key])
     .map((m) => m.title + ' · ' + m.description)
+  if (g?.audit)
+    modeNotices.push(
+      '나의 비밀 직책은 감찰관입니다. 감사 보고서는 room.game.audit.reports에서 나만 확인할 수 있습니다.',
+    )
   if (g?.modes.secretHitler && g.role === 'fascist' && g.phase !== 'end') modeNotices.push(secretNotice)
   if (
     g?.modes.publicLiberal &&
@@ -362,6 +366,14 @@ function createServer(store: Store) {
       inputSchema: seated,
     },
     (args) => play(args, { type: 'ack' }),
+  )
+  server.registerTool(
+    'audit_government',
+    {
+      description: '감찰관이 토론 중 이번 정부 대통령 또는 수상의 폐기 카드 한 장을 비공개로 확인합니다.',
+      inputSchema: { ...seated, office: z.enum(['president', 'chancellor']) },
+    },
+    (args) => play(args, { type: 'audit', office: args.office }),
   )
   server.registerTool(
     'next_round',

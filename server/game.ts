@@ -1,7 +1,17 @@
 import { randomInt } from 'node:crypto'
 import { defaultModes } from '../shared/modes'
 import { distribution, initialDeck, needsConfirmation, partyOf, powers } from '../shared/rules'
-import type { GameAction, GameView, Party, Phase, Player, PolicyRecord, Role } from '../shared/types'
+import type {
+  AuditReport,
+  GameAction,
+  GameView,
+  Office,
+  Party,
+  Phase,
+  Player,
+  PolicyRecord,
+  Role,
+} from '../shared/types'
 
 // Only the server persists this object. viewGame is the sole projection sent
 // to clients, including the host and eliminated players.
@@ -19,7 +29,10 @@ export type Game = Omit<
   | 'presidentOrder'
   | 'voteCount'
   | 'tally'
+  | 'audit'
 > & {
+  auditReports: AuditReport[]
+  discards: Partial<Record<Office, Party>>
   draw: Party[]
   discard: Party[]
   lastGovernment: { president: string; chancellor: string } | null
@@ -50,7 +63,11 @@ export function newGame(players: Player[], now: number, modes = defaultModes): G
     ...Array(count.fascist).fill('fascist'),
     'hitler',
   ])
+  const liberals = players.filter((_, i) => roles[i] === 'liberal')
   return {
+    auditor: modes.auditOffice ? liberals[randomInt(liberals.length)].id : null,
+    auditReports: [],
+    discards: {},
     id: crypto.randomUUID(),
     phase: 'countdown',
     step: 0,
@@ -155,6 +172,9 @@ export function restoreGame(json: string): Game {
   const g: Game = JSON.parse(json)
   g.modes = { ...defaultModes, ...g.modes }
   g.publicInvestigations ??= []
+  g.auditor ??= null
+  g.auditReports ??= []
+  g.discards ??= {}
   // Older saves only identify the current round. Leave earlier slots unattributed.
   g.policyHistory ??= g.enacted ? [policyRecord(g, g.enacted)] : []
   return g
@@ -237,6 +257,7 @@ function nextRound(g: Game, players: Player[]) {
   g.round++
   g.chancellor = null
   g.votes = {}
+  g.discards = {}
   g.veto = null
   g.enacted = null
   g.chaos = false
@@ -245,11 +266,34 @@ function nextRound(g: Game, players: Player[]) {
   enter(g, 'nominate')
 }
 
+function canAudit(g: Game, id: string) {
+  return (
+    g.modes.auditOffice &&
+    g.auditor === id &&
+    g.phase === 'discuss' &&
+    !g.dead.includes(id) &&
+    !!g.enacted &&
+    !g.chaos &&
+    g.president !== id &&
+    g.chancellor !== id &&
+    g.auditReports.length < 2 &&
+    !g.auditReports.some((r) => r.round === g.round)
+  )
+}
+
 export function act(g: Game, players: Player[], hostId: string, actorId: string, action: GameAction): void {
   check(players.some((p) => p.id === actorId))
   const president = g.president === actorId
   const chancellor = g.chancellor === actorId
   switch (action.type) {
+    case 'audit': {
+      const office = action.office
+      check(canAudit(g, actorId) && (office === 'president' || office === 'chancellor'))
+      const discard = g.discards[office]
+      check(discard && g[office] && g.enacted)
+      g.auditReports.push({ round: g.round, office, target: g[office]!, discard, enacted: g.enacted })
+      return
+    }
     case 'first':
     case 'nominate':
     case 'power':
@@ -288,10 +332,12 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       )
       const [card] = g.hand.splice(index, 1)
       if (discard) {
+        if (g.modes.auditOffice) g.discards.president = card
         g.discard.push(card)
         if (g.policies.fascist === 5) g.veto = 'available'
         return enter(g, 'chancellor')
       }
+      if (g.modes.auditOffice) g.discards.chancellor = g.hand[0]
       g.discard.push(...g.hand)
       g.hand = []
       if (g.veto === 'available') g.veto = null
@@ -308,6 +354,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
         return enter(g, 'chancellor')
       }
       g.veto = 'accepted'
+      g.discards = {}
       g.discard.push(...g.hand)
       g.hand = []
       return failure(g)
@@ -348,6 +395,15 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     step: g.step,
     deadline: g.deadline,
     round: g.round,
+    auditor: g.phase === 'end' ? g.auditor : null,
+    audit:
+      g.auditor === actorId && role
+        ? {
+            remaining: 2 - g.auditReports.length,
+            canAudit: canAudit(g, actorId),
+            reports: g.auditReports.map((r) => ({ ...r })),
+          }
+        : null,
     modes: { ...g.modes },
     publicInvestigations: g.publicInvestigations.map((entry) => ({ ...entry })),
     president: g.president,

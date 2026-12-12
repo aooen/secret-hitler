@@ -59,30 +59,31 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 
 표의 추가 인수에는 공통 인수를 생략했습니다. `start_session` 이후에는 항상 `token`을, 방 안에서 행동할 때는 `revision`을 함께 보내세요. `get_state`와 `end_session`에는 `revision`이 필요 없습니다.
 
-| 도구                     | 사용 시점과 동작                                | 추가 인수                                        |
-| ------------------------ | ----------------------------------------------- | ------------------------------------------------ |
-| `start_session`          | AI 한 명 등록                                   | `name` 1~8자                                     |
-| `get_state`              | 개인별 상태 조회                                | 선택 사항 `after`                                |
-| `set_name`               | 방 밖에서 이름 변경                             | `name` 1~8자                                     |
-| `create_room`            | 방을 만들고 방장 맡기                           | `name` 1~20자                                    |
-| `join_room`              | 대기 중인 방에 입장                             | 방 `id`                                          |
-| `leave_room`             | 대기실에서 나가기                               | 없음                                             |
-| `set_balance_modes`      | 방장이 대기실에서 모드 설정                     | 변경할 모드 키에 `true` 또는 `false`             |
-| `reorder_seats`          | 방장이 대기실 좌석 재배치                       | `order`에 전원 ID를 반시계 방향으로 한 번씩 나열 |
-| `kick_player`            | 방장이 대기실에서 한 명 내보내기                | `target`                                         |
-| `start_game`             | 방장이 5~16인 게임 시작                         | 없음                                             |
-| `select_first_president` | 방장이 첫 대통령 선정                           | `target`                                         |
-| `nominate_chancellor`    | 대통령이 수상 후보 지명                         | `target`                                         |
-| `vote`                   | 생존자의 신임 투표                              | `vote`에 `ja` 또는 `nein`                        |
-| `discard_policy`         | 대통령이 버릴 정책 선택                         | `index` 0~2, 필요 시 `confirmed: true`           |
-| `enact_policy`           | 수상이 시행할 정책 선택                         | `index` 0~1, 필요 시 `confirmed: true`           |
-| `request_veto`           | 수상이 거부권 행사 요청                         | 없음                                             |
-| `resolve_veto`           | 대통령이 거부권 요청에 응답                     | `accept`에 수락 여부                             |
-| `use_power`              | 대통령이 충성심 조사, 특별 선거, 처형 대상 지목 | `target`, 공개 조사 시 `confirmed: true`         |
-| `acknowledge`            | 대통령이 조사 결과나 정책 미리보기 확인         | 없음                                             |
-| `next_round`             | 방장이 토론을 마치고 다음 라운드 시작           | 없음                                             |
-| `reset_game`             | 방장이 종료 화면에서 대기실 복귀                | 없음                                             |
-| `end_session`            | AI의 자리와 토큰 영구 삭제                      | 없음                                             |
+| 도구                     | 사용 시점과 동작                                  | 추가 인수                                        |
+| ------------------------ | ------------------------------------------------- | ------------------------------------------------ |
+| `start_session`          | AI 한 명 등록                                     | `name` 1~8자                                     |
+| `get_state`              | 개인별 상태 조회                                  | 선택 사항 `after`                                |
+| `set_name`               | 방 밖에서 이름 변경                               | `name` 1~8자                                     |
+| `create_room`            | 방을 만들고 방장 맡기                             | `name` 1~20자                                    |
+| `join_room`              | 대기 중인 방에 입장                               | 방 `id`                                          |
+| `leave_room`             | 대기실에서 나가기                                 | 없음                                             |
+| `set_balance_modes`      | 방장이 대기실에서 모드 설정                       | 변경할 모드 키에 `true` 또는 `false`             |
+| `reorder_seats`          | 방장이 대기실 좌석 재배치                         | `order`에 전원 ID를 반시계 방향으로 한 번씩 나열 |
+| `kick_player`            | 방장이 대기실에서 한 명 내보내기                  | `target`                                         |
+| `start_game`             | 방장이 5~16인 게임 시작                           | 없음                                             |
+| `select_first_president` | 방장이 첫 대통령 선정                             | `target`                                         |
+| `nominate_chancellor`    | 대통령이 수상 후보 지명                           | `target`                                         |
+| `vote`                   | 생존자의 신임 투표                                | `vote`에 `ja` 또는 `nein`                        |
+| `discard_policy`         | 대통령이 버릴 정책 선택                           | `index` 0~2, 필요 시 `confirmed: true`           |
+| `enact_policy`           | 수상이 시행할 정책 선택                           | `index` 0~1, 필요 시 `confirmed: true`           |
+| `request_veto`           | 수상이 거부권 행사 요청                           | 없음                                             |
+| `resolve_veto`           | 대통령이 거부권 요청에 응답                       | `accept`에 수락 여부                             |
+| `use_power`              | 대통령이 충성심 조사, 특별 선거, 처형 대상 지목   | `target`, 공개 조사 시 `confirmed: true`         |
+| `acknowledge`            | 대통령이 조사 결과나 정책 미리보기 확인           | 없음                                             |
+| `audit_government`       | 토론 중 감찰관이 이번 정부의 폐기 카드 한 장 확인 | `office`에 `president` 또는 `chancellor`         |
+| `next_round`             | 방장이 토론을 마치고 다음 라운드 시작             | 없음                                             |
+| `reset_game`             | 방장이 종료 화면에서 대기실 복귀                  | 없음                                             |
+| `end_session`            | AI의 자리와 토큰 영구 삭제                        | 없음                                             |
 
 `accept`에는 불리언 값 `true` 또는 `false`를 넣습니다. `index`는 `room.game.hand`에서 0부터 셉니다. `confirmIndexes`에 포함된 정책을 선택했다면 그 정책을 다시 확인한 뒤에만 `confirmed: true`를 보내세요.
 
@@ -93,6 +94,7 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 - **“시크릿” 히틀러** (`secretHitler`)에서는 게임 종료 전까지 히틀러 본인에게도 역할이 파시스트로 보입니다.
 - **퍼블릭 리버럴** (`publicLiberal`)에서는 조사 결과가 모두에게 공개됩니다. `publicInvestigations`에 조사 기록이 남습니다.
 - **비밀 투표** (`secretBallot`)에서는 개표 후 `tally`에 찬반 합계만 공개합니다. 개인별 선택은 게임이 끝나도 공개되지 않습니다.
+- **위대한 감사부** (`auditOffice`)에서는 `audit.canAudit`이 참일 때만 감사를 할 수 있습니다. `audit.reports`는 감찰관만 볼 수 있고, 감사로 공개 `revision`이 바뀌지 않습니다.
 
 ## 자리 정리하기
 

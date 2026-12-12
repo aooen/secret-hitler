@@ -3,6 +3,8 @@ export type { Modes }
 export type Party = 'liberal' | 'fascist'
 export type Role = Party | 'hitler'
 export type Vote = 'ja' | 'nein'
+export type Office = 'president' | 'chancellor'
+export type AuditReport = { round: number; office: Office; target: string; discard: Party; enacted: Party }
 export type Power = 'investigate' | 'special' | 'peek' | 'execute'
 export type Phase =
   | 'countdown'
@@ -32,6 +34,8 @@ export type PolicyRecord = {
 }
 
 export interface GameView {
+  auditor: string | null // identity revealed only at game end
+  audit: { remaining: number; canAudit: boolean; reports: AuditReport[] } | null
   modes: Modes
   publicInvestigations: { round: number; target: string; party: Party }[]
   id: string
@@ -72,6 +76,7 @@ export interface GameView {
 }
 
 export type GameAction =
+  | { type: 'audit'; office: Office }
   | { type: 'first' | 'nominate'; target: string }
   | { type: 'power'; target: string; confirmed?: boolean }
   | { type: 'vote'; vote: Vote }
