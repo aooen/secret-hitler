@@ -117,14 +117,15 @@ try {
   const switches = page.getByRole('switch')
   await switches.first().tap()
   await page.locator('[role=switch][aria-checked=true]').waitFor()
-  await switches.last().tap()
+  await switches.nth(1).tap()
   await page.locator('[role=switch][aria-checked=true]').nth(1).waitFor()
   await tap('퍼블릭 리버럴 모드 설명')
   await page.getByText(/대상과 소속 정당이 모두에게/).waitFor()
   await tap('닫기')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await seats.first().waitFor()
-  assert.deepEqual((await get(context.request)).room!.modes, { secretHitler: true, publicLiberal: true })
+  const settings = (await get(context.request)).room!.modes
+  assert(settings.secretHitler && settings.publicLiberal && !settings.secretBallot)
   const guest = await browser.newPage({ serviceWorkers: 'block' })
   await guest.route('**/*', (route) =>
     new URL(route.request().url()).origin === server.url.origin ? route.continue() : route.abort(),
@@ -138,7 +139,7 @@ try {
     .getByText(/실험적 밸런스 패치/)
     .first()
     .click()
-  assert.equal(await guest.locator('[role=switch]:disabled').count(), 2)
+  assert.equal(await guest.locator('[role=switch]:disabled').count(), Object.keys(settings).length)
   await tap('방 나가기')
   await tap('방 닫기')
   await guest.getByText('방장이 방을 닫았습니다.').waitFor()

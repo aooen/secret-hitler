@@ -9,8 +9,7 @@
   let timeout: ReturnType<typeof setTimeout>
   function describe(g: GameView) {
     const name = (id: string | null) => players.find((p) => p.id === id)?.name
-    const count = Object.values(g.votes).filter((v) => v === 'ja').length
-    const votes = '찬성 ' + count + '표  ·  반대 ' + (Object.keys(g.votes).length - count) + '표'
+    const votes = g.tally ? '찬성 ' + g.tally.ja + '표  ·  반대 ' + g.tally.nein + '표' : ''
     if (g.phase === 'president')
       return { title: '정부 성립', sub: votes, icon: 'lucide:landmark', style: 'elected' }
     if (g.phase === 'veto')

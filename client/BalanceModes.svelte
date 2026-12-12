@@ -11,7 +11,7 @@
 
 <Modal title="실험적 밸런스 패치" {close}>
   <p class="muted text-sm">
-    {host ? '두 모드를 함께 켤 수 있어요. 변경하면 바로 저장돼요.' : '방장이 대기실에서 설정할 수 있어요.'}
+    {host ? '여러 모드를 함께 켤 수 있어요. 변경하면 바로 저장돼요.' : '방장이 대기실에서 설정할 수 있어요.'}
   </p>
   {#each modes as mode}
     {@const active = settings[mode.key]}

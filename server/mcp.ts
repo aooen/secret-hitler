@@ -240,18 +240,24 @@ function createServer(store: Store) {
   server.registerTool(
     'set_balance_modes',
     {
-      description: '대기실에서 방장이 두 실험 규칙의 적용 여부를 설정합니다. 둘 다 켤 수 있습니다.',
+      description: '대기실에서 방장이 실험 규칙을 개별 설정합니다. 생략한 항목은 유지됩니다.',
       inputSchema: {
         ...seated,
-        secretHitler: z.boolean().describe(modes[0].description),
-        publicLiberal: z.boolean().describe(modes[1].description),
+        ...Object.fromEntries(
+          modes.map((m) => [
+            m.key,
+            z
+              .boolean()
+              .optional()
+              .describe(m.title + ' · ' + m.description),
+          ]),
+        ),
       },
     },
-    (args) =>
-      play(args, {
-        type: 'modes',
-        modes: { secretHitler: args.secretHitler, publicLiberal: args.publicLiberal },
-      }),
+    (args) => {
+      const { token, revision, request_id, ...settings } = args
+      return play({ token, revision, request_id }, { type: 'modes', modes: settings })
+    },
   )
   server.registerTool(
     'reorder_seats',

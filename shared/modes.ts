@@ -1,6 +1,3 @@
-import type { Modes } from './types'
-
-export const defaultModes: Modes = { secretHitler: false, publicLiberal: false }
 export const modes = [
   {
     key: 'secretHitler',
@@ -14,6 +11,14 @@ export const modes = [
     description:
       '대통령이 충성심을 조사하면 대상과 소속 정당이 모두에게 즉시 공개됩니다. 히틀러는 파시스트 소속으로 표시됩니다. 공개된 결과는 참가자 목록에서 다시 볼 수 있습니다.',
   },
+  {
+    key: 'secretBallot',
+    title: '비밀 투표 모드',
+    description:
+      '정부 신임 투표가 끝나면 찬성·반대 합계만 발표합니다. 게임이 끝나도 개인별 투표 내역은 공개하지 않습니다.',
+  },
 ] as const
+export type Modes = Record<(typeof modes)[number]['key'], boolean>
+export const defaultModes = Object.fromEntries(modes.map((m) => [m.key, false])) as Modes
 export const secretNotice =
   '히틀러는 우리 중 한 명입니다. 본인을 포함해 누구도 히틀러가 누군지 알 수 없습니다.'

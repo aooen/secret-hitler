@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createApp } from '../server/index'
 import { mcpConfig } from '../server/config'
 import { Store } from '../server/store'
+import { defaultModes } from '../shared/modes'
 import type { Snapshot } from '../shared/types'
 
 const endpoint = '/hitler/mcp'
@@ -110,7 +111,7 @@ test('only the lobby host configures independent modes, announced to every MCP p
   const host = await start('방장')
   const bots = await Promise.all(['가', '나', '다', '라'].map(start))
   const created = await call('create_room', { token: host.token, name: '실험' })
-  expect(created.room!.modes).toEqual({ secretHitler: false, publicLiberal: false })
+  expect(created.room!.modes).toEqual(defaultModes)
   for (const { token } of bots) await call('join_room', { token, id: created.room!.id })
   let state = await call('get_state', { token: host.token })
   const modes = { secretHitler: true, publicLiberal: true }
@@ -123,15 +124,16 @@ test('only the lobby host configures independent modes, announced to every MCP p
   })
   for (const flags of [{ ...modes, publicLiberal: false }, { ...modes, secretHitler: false }, modes]) {
     state = await call('set_balance_modes', { token: host.token, revision: state.revision, ...flags })
-    expect(state.room!.modes).toEqual(flags)
+    expect(state.room!.modes).toEqual({ ...defaultModes, ...flags })
   }
+  state = await call('set_balance_modes', { token: host.token, revision: state.revision, secretBallot: true })
   const started = await call('start_game', { token: host.token, revision: state.revision })
   expect(started.availableTools).not.toContain('set_balance_modes')
   await reject('set_balance_modes', { token: host.token, revision: started.revision, ...modes })
   for (const { token } of bots) {
     const snapshot = await call('get_state', { token })
-    expect(snapshot.modeNotices).toHaveLength(2)
-    expect(snapshot.room!.game!.modes).toEqual(modes)
+    expect(snapshot.modeNotices).toHaveLength(3)
+    expect(snapshot.room!.game!.modes).toEqual({ ...defaultModes, ...modes, secretBallot: true })
     expect(snapshot.room!.game!.role).toBeNull()
   }
 })

@@ -69,7 +69,12 @@ function parseRequest(input: unknown): RequestBody {
       break
     case 'modes':
       check(
-        typeof action.modes?.secretHitler === 'boolean' && typeof action.modes?.publicLiberal === 'boolean',
+        action.modes &&
+          typeof action.modes === 'object' &&
+          Object.keys(action.modes).length > 0 &&
+          Object.entries(action.modes).every(
+            ([k, v]) => Object.hasOwn(defaultModes, k) && typeof v === 'boolean',
+          ),
       )
       break
     case 'power':
@@ -222,7 +227,7 @@ export class Store {
       ...row,
       players,
       game: row.game ? restoreGame(row.game) : null,
-      modes: row.modes ? JSON.parse(row.modes) : { ...defaultModes },
+      modes: { ...defaultModes, ...(row.modes && JSON.parse(row.modes)) },
     }
     // Deadlines live in SQLite, so a sleeping table or process restart cannot stall a phase.
     if (room.game && advance(room.game, now)) this.save(room)
@@ -428,7 +433,7 @@ export class Store {
           )
           break
         case 'modes':
-          room.modes = { secretHitler: a.modes.secretHitler, publicLiberal: a.modes.publicLiberal }
+          Object.assign(room.modes, a.modes)
           break
         case 'start':
           check(players.length >= 5 && players.length <= 16, '5명부터 16명까지 시작할 수 있습니다.', 409)

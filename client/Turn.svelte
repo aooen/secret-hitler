@@ -27,7 +27,6 @@
   let failed = $derived(!g.enacted && g.phase === 'discuss')
   let power = $derived(g.power && powers[g.power])
   let published = $derived(g.modes.publicLiberal && g.investigation)
-  let yes = $derived(Object.values(g.votes).filter((v) => v === 'ja').length)
   function who(id: string | null) {
     return room.players.find((p) => p.id === id)?.name ?? ''
   }
@@ -100,8 +99,8 @@
   {:else if g.phase === 'vote'}
     <h2>
       <Icon name="lucide:vote" />
-      {g.mine ? '투표 완료' : '정부 신임 투표'}
-      <small>{g.voted.length} / {room.count - g.dead.length}</small>
+      {g.mine ? '투표 완료' : g.modes.secretBallot ? '비밀 신임 투표' : '정부 신임 투표'}
+      <small>{g.voteCount} / {room.count - g.dead.length}</small>
     </h2>
     {#if !g.mine && !dead}
       <Ballots />
@@ -128,7 +127,7 @@
           ? who(g.president) + ' 대통령이 정책을 검토하고 있어요'
           : who(g.chancellor) + ' 수상이 정책을 선택하고 있어요',
       )}
-      <p>정부 성립 · 찬성 {yes}표 · 반대 {Object.keys(g.votes).length - yes}표</p>
+      {#if g.tally}<p>정부 성립 · 찬성 {g.tally.ja}표 · 반대 {g.tally.nein}표</p>{/if}
     {/if}
   {:else if g.phase === 'veto'}
     {@render heading('boxicons:stamp', who(g.chancellor) + ' 수상이 안건을 거부했습니다')}

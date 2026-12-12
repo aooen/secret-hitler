@@ -217,7 +217,7 @@ test('public investigation requires consent and persists for all without reveali
   for (const secretHitler of [true, false])
     for (const target of ['a', 'm']) {
       const { g, first, elect, pass, send, view, next } = table(13)
-      g.modes = { secretHitler, publicLiberal: true }
+      g.modes = { ...g.modes, secretHitler, publicLiberal: true }
       first('j')
       elect('b')
       pass('fascist')
@@ -233,6 +233,24 @@ test('public investigation requires consent and persists for all without reveali
       expect(view().publicInvestigations).toEqual([{ round: 1, target, party }])
       expect(restoreGame(JSON.stringify(g)).publicInvestigations).toEqual(view().publicInvestigations)
     }
+})
+
+test('secret ballots expose totals only after voting and never publish ballots at victory', () => {
+  const { g, first, elect, send, view, next } = table()
+  g.modes.secretBallot = true
+  first()
+  send('a', { type: 'nominate', target: 'b' })
+  send('b', { type: 'vote', vote: 'ja' })
+  expect(view('b').mine).toBe('ja')
+  expect(view()).toMatchObject({ mine: null, voteCount: 1, voted: [], votes: {}, tally: null })
+  for (const id of 'acdef') send(id, { type: 'vote', vote: 'nein' })
+  expect(view('b')).toMatchObject({ mine: null, voted: [], votes: {}, tally: { ja: 1, nein: 5 } })
+  next()
+  expect(view().tally).toBeNull()
+  g.policies.fascist = 3
+  g.roles.b = 'hitler'
+  elect('b', 4)
+  expect(view()).toMatchObject({ phase: 'end', mine: null, voted: [], votes: {}, tally: { ja: 4, nein: 2 } })
 })
 
 test('investigation shows only party to president and forbids repeat targets', () => {

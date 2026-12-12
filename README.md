@@ -28,6 +28,7 @@ The host can combine these optional modes in the waiting room. All are off by de
 
 - **“Secret” Hitler** shows Hitler as a Fascist, even to Hitler, until the end of the game.
 - **Public Liberal** reveals investigation results to everyone.
+- **Secret Ballot** publishes only the totals. Individual choices stay private even after the game.
 
 ## 11–16 player extension
 

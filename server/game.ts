@@ -17,6 +17,8 @@ export type Game = Omit<
   | 'investigation'
   | 'nextPresident'
   | 'presidentOrder'
+  | 'voteCount'
+  | 'tally'
 > & {
   draw: Party[]
   discard: Party[]
@@ -151,7 +153,7 @@ function policyRecord(g: Game, party: Party): PolicyRecord {
 
 export function restoreGame(json: string): Game {
   const g: Game = JSON.parse(json)
-  g.modes ??= { ...defaultModes }
+  g.modes = { ...defaultModes, ...g.modes }
   g.publicInvestigations ??= []
   // Older saves only identify the current round. Leave earlier slots unattributed.
   g.policyHistory ??= g.enacted ? [policyRecord(g, g.enacted)] : []
@@ -335,6 +337,9 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
   const inspect = g.phase === 'inspect' && president
   const publicResult = g.modes.publicLiberal && (g.phase === 'inspect' || g.phase === 'discuss')
   const presidentOrder = upcomingPresidents(g, players)
+  const ballots = Object.values(g.votes)
+  const ja = ballots.filter((v) => v === 'ja').length
+  const secret = g.modes.secretBallot
   const legislating =
     (g.phase === 'president' && president) || (g.phase === 'chancellor' && g.chancellor === actorId)
   return {
@@ -351,9 +356,11 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     nextPresident: presidentOrder[0] ?? null,
     presidentOrder,
     eligible: eligible(g, players),
-    voted: players.map((p) => p.id).filter((id) => Object.hasOwn(g.votes, id)),
-    votes: g.phase === 'vote' ? {} : { ...g.votes },
-    mine: g.votes[actorId] ?? null,
+    voted: secret ? [] : players.map((p) => p.id).filter((id) => Object.hasOwn(g.votes, id)),
+    voteCount: ballots.length,
+    tally: g.phase !== 'vote' && ballots.length ? { ja, nein: ballots.length - ja } : null,
+    votes: secret || g.phase === 'vote' ? {} : { ...g.votes },
+    mine: secret && g.phase !== 'vote' ? null : (g.votes[actorId] ?? null),
     role,
     allies,
     policies: { ...g.policies },

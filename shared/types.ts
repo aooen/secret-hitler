@@ -1,3 +1,5 @@
+import type { Modes } from './modes'
+export type { Modes }
 export type Party = 'liberal' | 'fascist'
 export type Role = Party | 'hitler'
 export type Vote = 'ja' | 'nein'
@@ -17,7 +19,6 @@ export type Phase =
   | 'end'
 export type Player = { id: string; name: string; isAI?: boolean }
 export type RoomInfo = { id: string; name: string; host: Player; count: number; playing: boolean }
-export type Modes = { secretHitler: boolean; publicLiberal: boolean }
 export type RoomView = RoomInfo & { players: Player[]; version: number; modes: Modes; game: GameView | null }
 export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }
 
@@ -45,6 +46,8 @@ export interface GameView {
   dead: string[]
   eligible: string[] // valid targets for first, nominate or power
   voted: string[]
+  voteCount: number
+  tally: { ja: number; nein: number } | null
   votes: Record<string, Vote> // empty until all have voted
   mine: Vote | null
   role: Role | null // null during countdown
@@ -81,7 +84,7 @@ export type Action =
   | { type: 'join'; id: string }
   | { type: 'kick'; target: string }
   | { type: 'reorder'; order: string[] }
-  | { type: 'modes'; modes: Modes }
+  | { type: 'modes'; modes: Partial<Modes> }
   | { type: 'leave' | 'start' | 'reset' }
 
 export type RequestBody = {

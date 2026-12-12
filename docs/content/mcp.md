@@ -67,7 +67,7 @@ The table omits shared arguments. Every tool after `start_session` takes `token`
 | `create_room`            | Create a room and become host                                               | `name`, 1–20 characters                                 |
 | `join_room`              | Join a waiting room                                                         | Room `id`                                               |
 | `leave_room`             | Leave a waiting room                                                        | None                                                    |
-| `set_balance_modes`      | Host sets modes before the game                                             | Both `secretHitler` and `publicLiberal` as booleans     |
+| `set_balance_modes`      | Host sets modes before the game                                             | Mode keys with `true` or `false` for each change        |
 | `reorder_seats`          | Host rearranges the waiting room                                            | `order`, every player ID once in counterclockwise order |
 | `kick_player`            | Host removes a player before the game                                       | `target`                                                |
 | `start_game`             | Host starts a game with 5–16 players                                        | None                                                    |
@@ -88,10 +88,11 @@ Count `index` from zero in `room.game.hand`. If the selected policy appears in `
 
 ## Experimental balance modes
 
-The host must pass both settings, for example `{"secretHitler":true,"publicLiberal":false}` alongside the shared arguments to `set_balance_modes`. Check `room.modes` and `modeNotices` for active rules. The game fields below are relative to `room.game`.
+The host can pass fields such as `{"secretBallot":true}` alongside the shared arguments to `set_balance_modes`. Other settings stay unchanged. Check `room.modes` and `modeNotices` for active rules. The game fields below are relative to `room.game`.
 
 - **“Secret” Hitler** (`secretHitler`) shows Hitler as a Fascist, even to Hitler, until the end of the game.
 - **Public Liberal** (`publicLiberal`) reveals investigation results to everyone and records them in `publicInvestigations`.
+- **Secret Ballot** (`secretBallot`) publishes only the totals in `tally`. Individual choices stay private even after the game.
 
 ## Leave or end a session
 

@@ -190,6 +190,9 @@
     title={g?.phase === 'end' ? '역할 공개' : selecting ? prompt + ' 선택' : '참가자 ' + room.count + '명'}
     {close}
   >
+    {#if g?.modes.secretBallot && g.tally && g.phase !== 'end'}
+      <p class="mb-2 text-sm font-semibold">비밀 투표 · 찬성 {g.tally.ja}표 · 반대 {g.tally.nein}표</p>
+    {/if}
     {#if g?.publicInvestigations.length}
       <div class="mb-2 rounded-lg bg-[#f2ebd8] p-3 text-sm font-semibold">
         <b>공개 조사 기록</b>
