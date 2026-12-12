@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
   import { busy, send } from './session'
-  let name = $state('')
+  let { initialName }: { initialName: string } = $props()
+  let name = $state(untrack(() => initialName))
   let credits = $state(false)
   let input: HTMLInputElement
   async function enter(e: SubmitEvent) {

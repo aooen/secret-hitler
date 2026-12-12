@@ -5,7 +5,7 @@ export const state = writable<Snapshot | null>(null)
 export const covered = writable(true)
 export const busy = writable(false)
 export const notice = writable('')
-export const named = writable(false)
+export const editingName = writable(false)
 export const clockOffset = writable(0)
 
 let flashTimer: ReturnType<typeof setTimeout>
@@ -37,8 +37,7 @@ function update(snapshot: Snapshot, leave = false) {
   ) {
     flash('AI가 세션을 종료해 대기실로 돌아왔습니다.')
   }
-  if (snapshot.room) named.set(true)
-  if (!snapshot.me.name || (prev && prev.me.id !== snapshot.me.id)) named.set(false)
+  if (snapshot.room || prev?.me.id !== snapshot.me.id) editingName.set(false)
   lastSync = Date.now()
   clockOffset.set(snapshot.now - lastSync)
   state.set(snapshot)
@@ -129,7 +128,7 @@ export async function send(action: Action): Promise<boolean> {
         }
         synced = generation === wake && Date.now() - sent < 3500
         if (synced) update(result, action.type === 'leave')
-        if (action.type === 'name') named.set(true)
+        if (action.type === 'name') editingName.set(false)
         return true
       } catch {
         covered.set(true)

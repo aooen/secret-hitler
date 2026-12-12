@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { state as snapshot, covered, connect, named, notice } from './session'
+  import { state as snapshot, covered, connect, editingName, notice } from './session'
   import Icon from './Icon.svelte'
   import Entry from './Entry.svelte'
   import Rooms from './Rooms.svelte'
@@ -13,10 +13,12 @@
     {#key $snapshot.room.id}
       <Table room={$snapshot.room} me={$snapshot.me} />
     {/key}
-  {:else if $snapshot && $named}
+  {:else if $snapshot?.me.name && !$editingName}
     <Rooms rooms={$snapshot.rooms} me={$snapshot.me} />
-  {:else}
-    <Entry />
+  {:else if $snapshot}
+    {#key $snapshot.me.id}
+      <Entry initialName={$snapshot.me.name} />
+    {/key}
   {/if}
 </div>
 {#if $covered}

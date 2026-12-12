@@ -3,21 +3,20 @@
   import Icon from './Icon.svelte'
   import PlayerName from './PlayerName.svelte'
   import Modal from './Modal.svelte'
-  import { busy, refresh, send } from './session'
+  import { busy, editingName, refresh, send } from './session'
   let { me, rooms }: { me: Player; rooms: RoomInfo[] } = $props()
-  let modal = $state<'create' | 'name' | null>(null)
+  let creating = $state(false)
   let text = $state('')
   let refreshing = $state(false)
-  function show(which: 'create' | 'name') {
-    text = which === 'name' ? me.name : ''
-    modal = which
+  function showCreate() {
+    text = ''
+    creating = true
   }
   async function submit(e: SubmitEvent) {
     e.preventDefault()
-    if (!modal || !text.trim()) return
-    const type = modal
-    modal = null
-    await send({ type, name: text })
+    if (!creating || !text.trim()) return
+    creating = false
+    await send({ type: 'create', name: text })
   }
   async function reload() {
     refreshing = true
@@ -29,7 +28,12 @@
 <div class="page">
   <header class="flex items-center justify-between gap-4">
     <img src="./art/logo.png" alt="시크릿 히틀러" width="60" />
-    <button class="player" onclick={() => show('name')} aria-label="플레이어 이름 변경">
+    <button
+      class="player"
+      onclick={() => editingName.set(true)}
+      disabled={$busy}
+      aria-label="플레이어 이름 변경"
+    >
       <Icon name="boxicons:user-filled" size={17} />{me.name}<Icon name="lucide:pencil" size={15} />
     </button>
   </header>
@@ -75,27 +79,16 @@
       {/each}
     </div>
   {/if}
-  <button class="primary mt-4 mb-1" onclick={() => show('create')}>
-    <Icon name="lucide:plus" />방 만들기
-  </button>
+  <button class="primary mt-4 mb-1" onclick={showCreate}><Icon name="lucide:plus" />방 만들기</button>
 </div>
-{#if modal}
-  <Modal title={modal === 'create' ? '방 만들기' : '플레이어 이름 변경'} close={() => (modal = null)}>
+{#if creating}
+  <Modal title="방 만들기" close={() => (creating = false)}>
     <form onsubmit={submit}>
       <div class="field">
-        <input
-          bind:value={text}
-          placeholder={modal === 'create' ? '방 이름을 입력하세요' : '이름을 입력하세요'}
-          maxlength={modal === 'create' ? 20 : 8}
-          required
-        />
-        <span class="muted shrink-0 text-xs whitespace-nowrap tabular-nums">
-          {[...text].length}/{modal === 'create' ? 20 : 8}
-        </span>
+        <input bind:value={text} placeholder="방 이름을 입력하세요" maxlength={20} required />
+        <span class="muted shrink-0 text-xs whitespace-nowrap tabular-nums">{[...text].length}/20</span>
       </div>
-      <button type="submit" class="primary mt-5" disabled={$busy || !text.trim()}>
-        {modal === 'create' ? '만들기' : '변경하기'}
-      </button>
+      <button type="submit" class="primary mt-5" disabled={$busy || !text.trim()}>만들기</button>
     </form>
   </Modal>
 {/if}
