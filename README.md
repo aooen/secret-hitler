@@ -22,6 +22,13 @@ bun start
 
 The host can press and hold an avatar and drag it to another seat to swap places. Start when at least five players have joined. Check your secret role and wait for the host to choose the first president. Swipe a ballot up to vote. After resolving the policy and any executive powers, discuss the round in person. The host advances to the next round and the presidency moves clockwise.
 
+## Experimental balance modes
+
+The host can combine these optional modes in the waiting room. All are off by default.
+
+- **“Secret” Hitler** shows Hitler as a Fascist, even to Hitler, until the end of the game.
+- **Public Liberal** reveals investigation results to everyone.
+
 ## 11–16 player extension
 
 For 5–10 players, follow the [original game](https://www.secrethitler.com/). Larger groups keep the 9–10 player powers and 17 policies, with the following [seat distribution](shared/rules.ts).

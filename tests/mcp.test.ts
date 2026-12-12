@@ -44,7 +44,7 @@ async function rpc(method: string, params: object = {}) {
   return packet.result
 }
 
-type View = Snapshot & { revision: string; availableTools: string[] }
+type View = Snapshot & { revision: string; availableTools: string[]; modeNotices: string[] }
 async function call<T = View>(name: string, args: object) {
   const result = await rpc('tools/call', { name, arguments: args })
   expect(result.isError, name).not.toBe(true)
@@ -101,8 +101,39 @@ test('MCP is opt-in, scoped to BASE_PATH and authenticated on every request', as
       'acknowledge',
       'next_round',
       'reset_game',
+      'set_balance_modes',
     ].sort(),
   )
+})
+
+test('only the lobby host configures independent modes, announced to every MCP player', async () => {
+  const host = await start('방장')
+  const bots = await Promise.all(['가', '나', '다', '라'].map(start))
+  const created = await call('create_room', { token: host.token, name: '실험' })
+  expect(created.room!.modes).toEqual({ secretHitler: false, publicLiberal: false })
+  for (const { token } of bots) await call('join_room', { token, id: created.room!.id })
+  let state = await call('get_state', { token: host.token })
+  const modes = { secretHitler: true, publicLiberal: true }
+  await reject('set_balance_modes', { token: bots[0].token, revision: state.revision, ...modes })
+  await reject('set_balance_modes', {
+    token: host.token,
+    revision: state.revision,
+    ...modes,
+    secretHitler: 'false',
+  })
+  for (const flags of [{ ...modes, publicLiberal: false }, { ...modes, secretHitler: false }, modes]) {
+    state = await call('set_balance_modes', { token: host.token, revision: state.revision, ...flags })
+    expect(state.room!.modes).toEqual(flags)
+  }
+  const started = await call('start_game', { token: host.token, revision: state.revision })
+  expect(started.availableTools).not.toContain('set_balance_modes')
+  await reject('set_balance_modes', { token: host.token, revision: started.revision, ...modes })
+  for (const { token } of bots) {
+    const snapshot = await call('get_state', { token })
+    expect(snapshot.modeNotices).toHaveLength(2)
+    expect(snapshot.room!.game!.modes).toEqual(modes)
+    expect(snapshot.room!.game!.role).toBeNull()
+  }
 })
 
 test('AI tokens and human cookies cannot impersonate one another', async () => {
@@ -190,7 +221,9 @@ test('existing human databases migrate, AI seats survive restart and receipts ar
   const file = join(dir, 'test.sqlite')
   try {
     const legacy = new Database(file)
-    legacy.exec(`CREATE TABLE players (
+    legacy.exec(`CREATE TABLE rooms (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, hostId TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, game TEXT
+    ); CREATE TABLE players (
       id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
       roomId TEXT REFERENCES rooms(id) ON DELETE SET NULL, seat INTEGER NOT NULL DEFAULT 0
     )`)
@@ -198,9 +231,19 @@ test('existing human databases migrate, AI seats survive restart and receipts ar
     let db = new Store(file)
     const human = db.read()
     const ai = db.startAI('AI')
-    const room = db.submit(
+    const { room: lobby } = db.submit(
       ai.token,
       { key: crypto.randomUUID(), action: { type: 'create', name: '유지' } },
+      'mcp',
+    )
+    const room = db.submit(
+      ai.token,
+      {
+        key: crypto.randomUUID(),
+        roomId: lobby!.id,
+        version: lobby!.version,
+        action: { type: 'modes', modes: { secretHitler: true, publicLiberal: true } },
+      },
       'mcp',
     )
     db.close()

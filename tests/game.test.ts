@@ -181,6 +181,60 @@ test('a third failure enacts the top policy without power and clears term limits
   expect(view().eligible).toContain('b')
 })
 
+test('secret mode hides Hitler among peers even from self, but keeps both Hitler victory rules', () => {
+  for (const n of [5, 6, 7, 13, 16])
+    for (const elected of [true, false]) {
+      const { g, view, first, elect, pass, send } = table(n)
+      g.modes.secretHitler = true
+      const hitler = seats(n).at(-1)!.id
+      for (const [id, role] of Object.entries(g.roles)) {
+        const v = view(id)
+        expect(v.role).toBe(role === 'liberal' ? 'liberal' : 'fascist')
+        expect(v.allies).toEqual(
+          role === 'liberal'
+            ? []
+            : Object.keys(g.roles)
+                .filter((peer) => peer !== id && g.roles[peer] !== 'liberal')
+                .map((id) => ({ id, role: 'fascist' })),
+        )
+        expect(v.roles).toEqual({})
+      }
+      first()
+      g.policies.fascist = 3
+      if (elected) elect(hitler)
+      else {
+        elect('b')
+        pass('fascist')
+        send('a', { type: 'power', target: hitler })
+      }
+      expect(g.winner).toBe(elected ? 'fascist' : 'liberal')
+      expect(view(hitler).role).toBe('hitler')
+      expect(view().roles[hitler]).toBe('hitler')
+    }
+})
+
+test('public investigation requires consent and persists for all without revealing Hitler', () => {
+  for (const secretHitler of [true, false])
+    for (const target of ['a', 'm']) {
+      const { g, first, elect, pass, send, view, next } = table(13)
+      g.modes = { secretHitler, publicLiberal: true }
+      first('j')
+      elect('b')
+      pass('fascist')
+      expect(() => send('j', { type: 'power', target })).toThrow('공개')
+      expect(view().publicInvestigations).toEqual([])
+      send('j', { type: 'power', target, confirmed: true })
+      const party = target === 'a' ? 'liberal' : 'fascist'
+      for (const id of Object.keys(g.roles)) expect(view(id).investigation).toBe(party)
+      send('j', { type: 'ack' })
+      expect(view().investigation).toBe(party)
+      next()
+      expect(view().investigation).toBeNull()
+      expect(view().publicInvestigations).toEqual([{ round: 1, target, party }])
+      expect(restoreGame(JSON.stringify(g)).publicInvestigations).toEqual(view().publicInvestigations)
+    }
+})
+
 test('investigation shows only party to president and forbids repeat targets', () => {
   const { view, first, elect, pass, next, send } = table(9)
   first('b')
@@ -190,6 +244,7 @@ test('investigation shows only party to president and forbids repeat targets', (
   expect(() => send('b', { type: 'power', target: 'b' })).toThrow(GameError)
   send('b', { type: 'power', target: 'i' })
   expect(view('b').investigation).toBe('fascist')
+  expect(view().publicInvestigations).toEqual([])
   expect(view().investigation).toBeNull()
   expect(() => send('a', { type: 'ack' })).toThrow(GameError)
   send('b', { type: 'ack' })

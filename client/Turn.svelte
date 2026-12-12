@@ -26,6 +26,7 @@
   let request = $state<number | null>(null)
   let failed = $derived(!g.enacted && g.phase === 'discuss')
   let power = $derived(g.power && powers[g.power])
+  let published = $derived(g.modes.publicLiberal && g.investigation)
   let yes = $derived(Object.values(g.votes).filter((v) => v === 'ja').length)
   function who(id: string | null) {
     return room.players.find((p) => p.id === id)?.name ?? ''
@@ -81,7 +82,11 @@
         {:else if g.power}{powerPrompt[g.power]}을 선택하세요{/if}
         <Icon name="lucide:chevron-right" size={18} />
       </button>
-      <p>테이블에서 이름을 누르세요</p>
+      {#if g.modes.publicLiberal && g.power === 'investigate'}
+        <p class="red">조사 결과가 모든 참가자에게 공개됩니다</p>
+      {:else}
+        <p>테이블에서 이름을 누르세요</p>
+      {/if}
     {:else}
       {@render heading(
         'lucide:hourglass',
@@ -140,7 +145,12 @@
     {:else}<p>{who(g.president)} 대통령이 거부권을 검토하고 있어요</p>{/if}
   {:else if g.phase === 'inspect'}
     {@render powerHeading()}
-    {#if president}
+    {#if published}
+      <h2>공개 조사 · {who(g.target)} 님은 {published === 'liberal' ? '자유당' : '파시스트'} 소속</h2>
+      {#if president}<button class="primary" disabled={$busy} onclick={() => send({ type: 'ack' })}>
+          확인
+        </button>{/if}
+    {:else if president}
       {#if g.investigation}
         <h2>{who(g.target)} · {g.investigation === 'liberal' ? '자유당' : '파시스트'} 소속</h2>
       {:else}
@@ -178,9 +188,11 @@
             ? who(g.target) + ' 처형'
             : g.power === 'special'
               ? who(g.target) + ' 특별 대통령 지명'
-              : g.power === 'investigate'
-                ? who(g.target) + ' 충성심 조사 완료'
-                : '정책 미리보기 완료'}
+              : published
+                ? who(g.target) + ' · ' + (published === 'liberal' ? '자유당' : '파시스트') + ' 소속 공개'
+                : g.power === 'investigate'
+                  ? who(g.target) + ' 충성심 조사 완료'
+                  : '정책 미리보기 완료'}
         </p>
       {/if}
     {/if}
@@ -281,7 +293,8 @@
   .green {
     color: var(--teal);
   }
-  .red {
+  .red,
+  .turn p.red {
     color: var(--fas);
   }
   .warn {

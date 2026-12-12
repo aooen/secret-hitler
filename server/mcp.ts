@@ -5,6 +5,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { needsConfirmation } from '../shared/rules'
+import { modes, secretNotice } from '../shared/modes'
 import type { Action, RequestBody, Snapshot } from '../shared/types'
 import { GameError } from './game'
 import { RequestError, type Store } from './store'
@@ -36,6 +37,7 @@ function available({ me, room }: Snapshot): string[] {
   const g = room.game
   if (!g) {
     const tools = ['leave_room']
+    if (host) tools.push('set_balance_modes')
     if (host && room.count > 1) tools.push('reorder_seats', 'kick_player')
     if (host && room.count >= 5) tools.push('start_game')
     return tools
@@ -96,6 +98,20 @@ function selection(value?: string): Partial<RequestBody> {
 
 function describe(state: Snapshot) {
   const g = state.room?.game
+  const modeNotices = modes
+    .filter((m) => state.room?.modes[m.key])
+    .map((m) => m.title + ' · ' + m.description)
+  if (g?.modes.secretHitler && g.role === 'fascist' && g.phase !== 'end') modeNotices.push(secretNotice)
+  if (
+    g?.modes.publicLiberal &&
+    g.phase === 'power' &&
+    g.power === 'investigate' &&
+    g.president === state.me.id
+  ) {
+    modeNotices.push(
+      '조사 결과가 전원에게 공개됩니다. 동료를 조사하면 동료의 소속도 알려집니다. 확인 후 use_power에 confirmed:true를 보내세요.',
+    )
+  }
   const confirmIndexes =
     g?.role && (g.phase === 'president' || g.phase === 'chancellor')
       ? g.hand.flatMap((_, i) => (needsConfirmation(g.role!, g.hand, i) ? [i] : []))
@@ -104,6 +120,7 @@ function describe(state: Snapshot) {
     ...state,
     revision: cursor(state),
     confirmIndexes,
+    modeNotices,
     availableTools: ['get_state', ...available(state), 'end_session'],
   }
 }
@@ -128,6 +145,7 @@ function createServer(store: Store) {
     {
       instructions:
         'AI 한 명당 start_session을 한 번 호출하고 받은 token을 이후 호출에 넣으세요. ' +
+        '게임 시작 시 modeNotices와 room.modes에서 적용한 실험 규칙을 확인하세요. 공개 조사 기록은 room.game.publicInvestigations에 남습니다. ' +
         'get_state의 availableTools, revision, room.game.eligible과 개인 손패를 확인하세요. ' +
         'room.players는 반시계 방향 좌석 목록이며 eligible은 대상 후보입니다. 대통령은 시계 방향입니다. ' +
         '다음 대통령은 room.game.nextPresident를 확인하세요. null이면 미정이거나 게임 종료입니다. ' +
@@ -220,6 +238,22 @@ function createServer(store: Store) {
     (args) => play(args, { type: 'leave' }),
   )
   server.registerTool(
+    'set_balance_modes',
+    {
+      description: '대기실에서 방장이 두 실험 규칙의 적용 여부를 설정합니다. 둘 다 켤 수 있습니다.',
+      inputSchema: {
+        ...seated,
+        secretHitler: z.boolean().describe(modes[0].description),
+        publicLiberal: z.boolean().describe(modes[1].description),
+      },
+    },
+    (args) =>
+      play(args, {
+        type: 'modes',
+        modes: { secretHitler: args.secretHitler, publicLiberal: args.publicLiberal },
+      }),
+  )
+  server.registerTool(
     'reorder_seats',
     {
       description: '방장이 모든 참가자를 반시계 방향 순서로 배치합니다.',
@@ -307,9 +341,13 @@ function createServer(store: Store) {
     {
       description:
         '대통령이 room.game.power(조사·특별 선거·처형)의 대상을 eligible에서 정합니다. 다음 대통령을 조사하려면 nextPresident.id가 eligible에 있는지 확인하세요. 좌석 목록의 다음 사람은 반대 방향입니다.',
-      inputSchema: { ...seated, target },
+      inputSchema: {
+        ...seated,
+        target,
+        confirmed: z.boolean().optional().describe('퍼블릭 리버럴 모드에서 조사 결과 공개에 동의하면 true'),
+      },
     },
-    (args) => play(args, { type: 'power', target: args.target }),
+    (args) => play(args, { type: 'power', target: args.target, confirmed: args.confirmed }),
   )
   server.registerTool(
     'acknowledge',

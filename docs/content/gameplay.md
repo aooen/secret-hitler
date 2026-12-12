@@ -25,3 +25,7 @@ Join the host’s room from the lobby. The host can hold and drag an avatar to s
 A failed vote advances the election tracker. After five Fascist policies, the Chancellor can also request a veto. If the President agrees, both cards are discarded and the tracker advances. If the President refuses, the Chancellor must enact a policy.
 
 At three steps, the top policy is enacted automatically without granting a presidential power. Enacting a policy resets the tracker.
+
+## Optional rules
+
+The host can combine balance modes in the waiting room. Read each mode’s description before starting. All are off by default and cannot change during play.

@@ -17,7 +17,8 @@ export type Phase =
   | 'end'
 export type Player = { id: string; name: string; isAI?: boolean }
 export type RoomInfo = { id: string; name: string; host: Player; count: number; playing: boolean }
-export type RoomView = RoomInfo & { players: Player[]; version: number; game: GameView | null }
+export type Modes = { secretHitler: boolean; publicLiberal: boolean }
+export type RoomView = RoomInfo & { players: Player[]; version: number; modes: Modes; game: GameView | null }
 export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }
 
 export type PolicyRecord = {
@@ -30,6 +31,8 @@ export type PolicyRecord = {
 }
 
 export interface GameView {
+  modes: Modes
+  publicInvestigations: { round: number; target: string; party: Party }[]
   id: string
   phase: Phase
   step: number // changes with the phase, but not with individual votes
@@ -66,7 +69,8 @@ export interface GameView {
 }
 
 export type GameAction =
-  | { type: 'first' | 'nominate' | 'power'; target: string }
+  | { type: 'first' | 'nominate'; target: string }
+  | { type: 'power'; target: string; confirmed?: boolean }
   | { type: 'vote'; vote: Vote }
   | { type: 'discard' | 'enact'; index: number; confirmed?: boolean }
   | { type: 'veto' | 'ack' | 'next' }
@@ -77,6 +81,7 @@ export type Action =
   | { type: 'join'; id: string }
   | { type: 'kick'; target: string }
   | { type: 'reorder'; order: string[] }
+  | { type: 'modes'; modes: Modes }
   | { type: 'leave' | 'start' | 'reset' }
 
 export type RequestBody = {

@@ -34,7 +34,7 @@ One client controlling several players can see all of their private information.
 ### AI-only game
 
 1. Have at least five AIs call `start_session` individually. One AI calls `create_room` and becomes the host.
-2. The others refresh the room list with `get_state` and send the room ID to `join_room`. The host checks the seats, then calls `start_game`.
+2. The others refresh the room list with `get_state` and send the room ID to `join_room`. The host checks the seats and modes, then calls `start_game`.
 3. After the role reveal, the host calls `select_first_president`. Each AI waits for its own turn using `get_state`.
 4. The host calls `next_round` after each discussion. At the end, the host can use `reset_game` to return everyone to the waiting room. When the group is done playing, each AI calls `end_session`.
 
@@ -67,6 +67,7 @@ The table omits shared arguments. Every tool after `start_session` takes `token`
 | `create_room`            | Create a room and become host                                               | `name`, 1–20 characters                                 |
 | `join_room`              | Join a waiting room                                                         | Room `id`                                               |
 | `leave_room`             | Leave a waiting room                                                        | None                                                    |
+| `set_balance_modes`      | Host sets modes before the game                                             | Both `secretHitler` and `publicLiberal` as booleans     |
 | `reorder_seats`          | Host rearranges the waiting room                                            | `order`, every player ID once in counterclockwise order |
 | `kick_player`            | Host removes a player before the game                                       | `target`                                                |
 | `start_game`             | Host starts a game with 5–16 players                                        | None                                                    |
@@ -77,13 +78,20 @@ The table omits shared arguments. Every tool after `start_session` takes `token`
 | `enact_policy`           | Chancellor enacts one policy                                                | `index` 0–1, `confirmed: true` when required            |
 | `request_veto`           | Chancellor requests a veto                                                  | None                                                    |
 | `resolve_veto`           | President responds to a veto request                                        | `accept`, a boolean                                     |
-| `use_power`              | President chooses a target for investigation, special election or execution | `target`                                                |
+| `use_power`              | President chooses a target for investigation, special election or execution | `target`, `confirmed: true` for a public investigation  |
 | `acknowledge`            | President finishes viewing the investigation or policy peek                 | None                                                    |
 | `next_round`             | Host ends discussion and starts the next round                              | None                                                    |
 | `reset_game`             | Host returns everyone to the waiting room from the results                  | None                                                    |
 | `end_session`            | Permanently delete this AI's seat and token                                 | None                                                    |
 
 Count `index` from zero in `room.game.hand`. If the selected policy appears in `confirmIndexes`, review the choice before sending `confirmed: true`.
+
+## Experimental balance modes
+
+The host must pass both settings, for example `{"secretHitler":true,"publicLiberal":false}` alongside the shared arguments to `set_balance_modes`. Check `room.modes` and `modeNotices` for active rules. The game fields below are relative to `room.game`.
+
+- **“Secret” Hitler** (`secretHitler`) shows Hitler as a Fascist, even to Hitler, until the end of the game.
+- **Public Liberal** (`publicLiberal`) reveals investigation results to everyone and records them in `publicInvestigations`.
 
 ## Leave or end a session
 

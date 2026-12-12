@@ -1,0 +1,19 @@
+import type { Modes } from './types'
+
+export const defaultModes: Modes = { secretHitler: false, publicLiberal: false }
+export const modes = [
+  {
+    key: 'secretHitler',
+    title: '“시크릿” 히틀러 모드',
+    description:
+      '히틀러도 자신을 파시스트로 알고, 같은 진영 모두가 서로를 파시스트로 봅니다. 파시스트 정책 3개 이상에서 히틀러가 수상으로 당선되면 파시스트가 승리하고, 히틀러가 처형되면 자유당이 승리합니다. 실제 역할은 게임이 끝나면 공개됩니다.',
+  },
+  {
+    key: 'publicLiberal',
+    title: '퍼블릭 리버럴 모드',
+    description:
+      '대통령이 충성심을 조사하면 대상과 소속 정당이 모두에게 즉시 공개됩니다. 히틀러는 파시스트 소속으로 표시됩니다. 공개된 결과는 참가자 목록에서 다시 볼 수 있습니다.',
+  },
+] as const
+export const secretNotice =
+  '히틀러는 우리 중 한 명입니다. 본인을 포함해 누구도 히틀러가 누군지 알 수 없습니다.'

@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import { defaultModes } from '../shared/modes'
 import { distribution, initialDeck, needsConfirmation, partyOf, powers } from '../shared/rules'
 import type { GameAction, GameView, Party, Phase, Player, PolicyRecord, Role } from '../shared/types'
 
@@ -38,7 +39,7 @@ function shuffle<T>(items: T[]): T[] {
   return items
 }
 
-export function newGame(players: Player[], now: number): Game {
+export function newGame(players: Player[], now: number, modes = defaultModes): Game {
   const count = distribution(players.length)
   check(count.liberal > 0, '5명부터 16명까지 시작할 수 있어요.')
   check(new Set(players.map((p) => p.id)).size === players.length)
@@ -53,6 +54,8 @@ export function newGame(players: Player[], now: number): Game {
     step: 0,
     deadline: now + 3000,
     round: 1,
+    modes: { ...modes },
+    publicInvestigations: [],
     roles: Object.fromEntries(players.map(({ id }, i) => [id, roles[i]])),
     president: null,
     chancellor: null,
@@ -148,6 +151,8 @@ function policyRecord(g: Game, party: Party): PolicyRecord {
 
 export function restoreGame(json: string): Game {
   const g: Game = JSON.parse(json)
+  g.modes ??= { ...defaultModes }
+  g.publicInvestigations ??= []
   // Older saves only identify the current round. Leave earlier slots unattributed.
   g.policyHistory ??= g.enacted ? [policyRecord(g, g.enacted)] : []
   return g
@@ -199,6 +204,9 @@ function executive(g: Game, target: string) {
   g.target = target
   if (g.power === 'investigate') {
     g.investigated.push(target)
+    if (g.modes.publicLiberal) {
+      g.publicInvestigations.push({ round: g.round, target, party: partyOf(g.roles[target]) })
+    }
     return enter(g, 'inspect')
   }
   if (g.power === 'execute') {
@@ -252,6 +260,12 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       if (action.type === 'nominate') {
         g.chancellor = action.target
         return enter(g, 'vote')
+      }
+      if (action.type === 'power' && g.power === 'investigate' && g.modes.publicLiberal) {
+        check(
+          action.confirmed === true,
+          '퍼블릭 리버럴 모드에서는 조사 결과가 모두에게 공개됩니다. 다시 확인해 주세요.',
+        )
       }
       return executive(g, action.target)
     case 'vote':
@@ -308,15 +322,18 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
 
 export function viewGame(g: Game, players: Player[], actorId: string): GameView {
   check(players.some((p) => p.id === actorId))
-  const role = g.phase === 'countdown' ? null : g.roles[actorId]
+  const hidden = g.modes.secretHitler && g.phase !== 'end'
+  const visibleRole = (id: string): Role => (hidden ? partyOf(g.roles[id]) : g.roles[id])
+  const role = g.phase === 'countdown' ? null : visibleRole(actorId)
   const knowsTeam = role === 'fascist' || (role === 'hitler' && players.length <= 6)
   const allies = knowsTeam
     ? players
         .filter((p) => p.id !== actorId && g.roles[p.id] !== 'liberal')
-        .map((p) => ({ id: p.id, role: g.roles[p.id] }))
+        .map((p) => ({ id: p.id, role: visibleRole(p.id) }))
     : []
   const president = g.president === actorId
   const inspect = g.phase === 'inspect' && president
+  const publicResult = g.modes.publicLiberal && (g.phase === 'inspect' || g.phase === 'discuss')
   const presidentOrder = upcomingPresidents(g, players)
   const legislating =
     (g.phase === 'president' && president) || (g.phase === 'chancellor' && g.chancellor === actorId)
@@ -326,6 +343,8 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     step: g.step,
     deadline: g.deadline,
     round: g.round,
+    modes: { ...g.modes },
+    publicInvestigations: g.publicInvestigations.map((entry) => ({ ...entry })),
     president: g.president,
     chancellor: g.chancellor,
     dead: [...g.dead],
@@ -348,7 +367,8 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     veto: g.veto,
     power: g.power,
     target: g.target,
-    investigation: inspect && g.power === 'investigate' ? partyOf(g.roles[g.target!]) : null,
+    investigation:
+      (inspect || publicResult) && g.power === 'investigate' ? partyOf(g.roles[g.target!]) : null,
     enacted: g.enacted,
     chaos: g.chaos,
     winner: g.winner,

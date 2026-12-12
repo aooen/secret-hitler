@@ -20,6 +20,14 @@
         icon: 'boxicons:stamp',
         style: 'vetoed',
       }
+    if (g.modes.publicLiberal && g.investigation) {
+      return {
+        title: name(g.target) + ' · ' + (g.investigation === 'liberal' ? '자유당' : '파시스트') + ' 소속',
+        sub: '퍼블릭 리버럴 모드 · 조사 결과 공개',
+        icon: symbols.investigate,
+        style: g.investigation,
+      }
+    }
     if (g.phase === 'power' || (g.phase === 'inspect' && g.power === 'peek')) {
       return {
         title: powers[g.power!],
@@ -59,7 +67,8 @@
       }
   }
   $effect(() => {
-    const current = game.id + '-' + game.step
+    const current =
+      game.id + '-' + (game.modes.publicLiberal && game.investigation ? 'public-' + game.round : game.step)
     if (current === previous) return
     clearTimeout(timeout)
     message = previous ? describe(game) : undefined

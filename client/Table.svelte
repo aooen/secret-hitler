@@ -2,6 +2,8 @@
   import type { RoomView, Player, GameView } from '../shared/types'
   import { busy, clockOffset, send, covered } from './session'
   import { roles } from './labels'
+  import { modes } from '../shared/modes'
+  import BalanceModes from './BalanceModes.svelte'
   import Icon from './Icon.svelte'
   import PlayerName from './PlayerName.svelte'
   import Modal from './Modal.svelte'
@@ -20,7 +22,8 @@
   let selecting = $derived(
     !!g && ((g.phase === 'first' && host) || ((g.phase === 'nominate' || g.phase === 'power') && acting)),
   )
-  let modal = $state<'leave' | 'start' | 'list' | 'player' | 'kick' | 'target' | null>(null)
+  let modal = $state<'leave' | 'start' | 'list' | 'player' | 'kick' | 'target' | 'modes' | null>(null)
+  let activeModes = $derived(modes.filter((m) => room.modes[m.key]))
   let selected = $state<Player | null>(null)
   let openRole = $state(false)
   let dealt = $state('')
@@ -74,7 +77,9 @@
     modal = selecting ? 'target' : 'player'
   }
   function target(game: GameView, player: Player) {
-    if (game.phase === 'first' || game.phase === 'nominate' || game.phase === 'power') {
+    if (game.phase === 'power') {
+      void send({ type: 'power', target: player.id, confirmed: true })
+    } else if (game.phase === 'first' || game.phase === 'nominate') {
       void send({ type: game.phase, target: player.id })
     }
     close()
@@ -113,7 +118,13 @@
     {#if g}
       <Board game={g} players={room.players} />
     {:else}
-      <Population n={room.count} />
+      <div class="lobby-center">
+        <Population n={room.count} />
+        <button class="modes" class:enabled={activeModes.length > 0} onclick={() => (modal = 'modes')}>
+          <Icon name="lucide:flask-conical" size={15} />실험적 밸런스 패치
+          {#if activeModes.length}<b>{activeModes.length}</b>{/if}
+        </button>
+      </div>
     {/if}
   </Seats>
 
@@ -147,11 +158,16 @@
   <Role game={g} players={room.players} end={() => (openRole = false)} />
 {/if}
 
-{#if modal === 'start' || modal === 'leave'}
+{#if modal === 'modes' && !g}
+  <BalanceModes settings={room.modes} {host} {close} />
+{:else if modal === 'start' || modal === 'leave'}
   {@const start = modal === 'start'}
   <Modal title={start ? '게임 시작' : host ? '방 닫기' : '방 나가기'} {close}>
     <p class="mb-6 font-semibold">
       {#if start}{room.count}명으로 게임을 시작할까요?
+        {#each activeModes as mode}<span class="block mt-2 text-sm text-[var(--teal)]">
+            {mode.title} 적용
+          </span>{/each}
       {:else if host}방장이 나가면 방이 닫히고 모든 참가자가 방 목록으로 돌아갑니다. 방을 닫을까요?
       {:else}대기실에서 나갈까요?{/if}
     </p>
@@ -174,6 +190,19 @@
     title={g?.phase === 'end' ? '역할 공개' : selecting ? prompt + ' 선택' : '참가자 ' + room.count + '명'}
     {close}
   >
+    {#if g?.publicInvestigations.length}
+      <div class="mb-2 rounded-lg bg-[#f2ebd8] p-3 text-sm font-semibold">
+        <b>공개 조사 기록</b>
+        {#each g.publicInvestigations as record}
+          <p>
+            R{record.round} · {room.players.find((p) => p.id === record.target)?.name} · {record.party ===
+            'liberal'
+              ? '자유당'
+              : '파시스트'} 소속
+          </p>
+        {/each}
+      </div>
+    {/if}
     <div class="roster">
       {#each room.players as player, index (player.id)}
         <button
@@ -208,13 +237,24 @@
   </Modal>
 {:else if modal === 'target' && g && selected}
   <Modal title={prompt + ' 확인'} {close}>
-    <p class="mb-6 text-lg">
-      <b>{selected.name}</b> 님을 {g.power === 'execute'
-        ? '처형'
-        : g.power === 'investigate'
-          ? '조사'
-          : '지목'}할까요?
-    </p>
+    {#if g.modes.publicLiberal && g.power === 'investigate'}
+      <p class="mb-2 font-bold text-[var(--fas)]">퍼블릭 리버럴 모드 · 조사 결과 전체 공개</p>
+      <p class="mb-6 text-lg">
+        {#if g.allies.some((a) => a.id === selected?.id)}
+          동료 <b>{selected.name}</b> 님이 파시스트 소속이라는 사실이 모두에게 공개됩니다. 정말 조사할까요?
+        {:else}
+          <b>{selected.name}</b> 님의 소속 정당이 모두에게 공개됩니다. 조사할까요?
+        {/if}
+      </p>
+    {:else}
+      <p class="mb-6 text-lg">
+        <b>{selected.name}</b> 님을 {g.power === 'execute'
+          ? '처형'
+          : g.power === 'investigate'
+            ? '조사'
+            : '지목'}할까요?
+      </p>
+    {/if}
     <div class="flex gap-3">
       <button class="secondary" onclick={close}>취소</button>
       <button
@@ -262,6 +302,30 @@
   .table-page {
     gap: clamp(11px, 2.2dvh, 26px);
     padding-inline: clamp(10px, 3.25vw, 19px);
+  }
+  .lobby-center {
+    display: grid;
+    justify-items: center;
+    gap: clamp(8px, 5cqh, 24px);
+  }
+  .modes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 9px;
+    min-height: 39px;
+    border: 1px solid #fff7d659;
+    border-radius: 10px;
+    font-size: clamp(12px, 6.7cqw, 15px);
+    color: var(--cream);
+  }
+  .modes.enabled {
+    background: var(--cream);
+    color: var(--ink);
+  }
+  .modes b {
+    color: var(--teal);
   }
   header,
   .header-info,

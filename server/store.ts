@@ -1,12 +1,20 @@
 import { Database } from 'bun:sqlite'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import type { Player, RequestBody, RoomInfo, Snapshot } from '../shared/types'
+import type { Modes, Player, RequestBody, RoomInfo, Snapshot } from '../shared/types'
+import { defaultModes } from '../shared/modes'
 import { act, advance, newGame, restoreGame, viewGame, type Game } from './game'
 
 type Member = Player & { roomId: string | null }
 type PlayerRow = { id: string; name: string; isAI: number }
-type RoomRow = { id: string; name: string; hostId: string; version: number; game: string | null }
-type Room = Omit<RoomRow, 'game'> & { game: Game | null; players: Player[] }
+type RoomRow = {
+  id: string
+  name: string
+  hostId: string
+  version: number
+  game: string | null
+  modes: string | null
+}
+type Room = Omit<RoomRow, 'game' | 'modes'> & { game: Game | null; players: Player[]; modes: Modes }
 
 export class RequestError extends Error {
   constructor(
@@ -59,10 +67,20 @@ function parseRequest(input: unknown): RequestBody {
     case 'join':
       check(typeof action.id === 'string')
       break
+    case 'modes':
+      check(
+        typeof action.modes?.secretHitler === 'boolean' && typeof action.modes?.publicLiberal === 'boolean',
+      )
+      break
+    case 'power':
+      check(
+        typeof action.target === 'string' &&
+          (action.confirmed === undefined || typeof action.confirmed === 'boolean'),
+      )
+      break
     case 'kick':
     case 'first':
     case 'nominate':
-    case 'power':
       check(typeof action.target === 'string')
       break
     case 'reorder':
@@ -109,7 +127,7 @@ export class Store {
       PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS rooms (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, hostId TEXT NOT NULL,
-        version INTEGER NOT NULL DEFAULT 1, game TEXT
+        version INTEGER NOT NULL DEFAULT 1, game TEXT, modes TEXT
       );
       CREATE TABLE IF NOT EXISTS players (
         id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
@@ -125,6 +143,9 @@ export class Store {
     // Older databases contain only browser sessions. Preserve their seats and games.
     if (!this.db.query("SELECT 1 FROM pragma_table_info('players') WHERE name='isAI'").get()) {
       this.db.exec('ALTER TABLE players ADD COLUMN isAI INTEGER NOT NULL DEFAULT 0')
+    }
+    if (!this.db.query("SELECT 1 FROM pragma_table_info('rooms') WHERE name='modes'").get()) {
+      this.db.exec('ALTER TABLE rooms ADD COLUMN modes TEXT')
     }
   }
 
@@ -197,7 +218,12 @@ export class Store {
       .query<PlayerRow, [string]>('SELECT id, name, isAI FROM players WHERE roomId = ? ORDER BY seat')
       .all(id)
       .map(player)
-    const room: Room = { ...row, players, game: row.game ? restoreGame(row.game) : null }
+    const room: Room = {
+      ...row,
+      players,
+      game: row.game ? restoreGame(row.game) : null,
+      modes: row.modes ? JSON.parse(row.modes) : { ...defaultModes },
+    }
     // Deadlines live in SQLite, so a sleeping table or process restart cannot stall a phase.
     if (room.game && advance(room.game, now)) this.save(room)
     return room
@@ -205,8 +231,8 @@ export class Store {
 
   private save(room: Room) {
     this.db
-      .query('UPDATE rooms SET version = ?, game = ? WHERE id = ?')
-      .run(++room.version, room.game && JSON.stringify(room.game), room.id)
+      .query('UPDATE rooms SET version = ?, game = ?, modes = ? WHERE id = ?')
+      .run(++room.version, room.game && JSON.stringify(room.game), JSON.stringify(room.modes), room.id)
   }
 
   private list(): RoomInfo[] {
@@ -256,6 +282,7 @@ export class Store {
         players,
         count: players.length,
         version: room.version,
+        modes: room.modes,
         host: players.find((p) => p.id === room.hostId)!,
         playing: !!game,
         game: game ? viewGame(game, players, me.id) : null,
@@ -365,6 +392,7 @@ export class Store {
         case 'join':
         case 'kick':
         case 'reorder':
+        case 'modes':
         case 'leave':
         case 'start':
           throw new RequestError('게임 진행 중에는 사용할 수 없습니다.')
@@ -399,9 +427,12 @@ export class Store {
             this.db.query('UPDATE players SET seat = ? WHERE id = ?').run(seat, id),
           )
           break
+        case 'modes':
+          room.modes = { secretHitler: a.modes.secretHitler, publicLiberal: a.modes.publicLiberal }
+          break
         case 'start':
           check(players.length >= 5 && players.length <= 16, '5명부터 16명까지 시작할 수 있습니다.', 409)
-          room.game = newGame(players, now)
+          room.game = newGame(players, now, room.modes)
           break
         default:
           throw new RequestError(stale)

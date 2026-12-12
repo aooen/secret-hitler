@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import type { GameView, Player } from '../shared/types'
   import { roles } from './labels'
+  import { secretNotice } from '../shared/modes'
   import { clockOffset } from './session'
   let { game, players, end }: { game: GameView; players: Player[]; end: () => void } = $props()
   let until = $state(0),
@@ -38,6 +39,9 @@
           </span>
         {/if}
       {/each}
+      {#if game.modes.secretHitler && game.role === 'fascist'}
+        <span class="text-sm mt-2">“시크릿” 히틀러 모드 · {secretNotice}</span>
+      {/if}
     </span>
   </span>
   <span class="hint">화면을 누르면 닫힙니다</span>
@@ -89,6 +93,16 @@
   }
   b {
     margin-right: 8px;
+  }
+  @media (max-height: 450px) {
+    .secret {
+      grid-template-rows: auto auto auto;
+      gap: 5px;
+      width: min(90%, 520px);
+    }
+    .hint {
+      bottom: 4dvh;
+    }
   }
   .closing {
     background: transparent;

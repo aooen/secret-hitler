@@ -86,7 +86,7 @@
         Mike Boxleiter, Tommy Maranges, Max Temkin &amp; Mac Schubert / Goat, Wolf, &amp; Cabbage LLC
       </p>
       <p>한국어 프린트 플레이 번역 및 제작 · 백지훈</p>
-      <p>그림의 윤곽과 색을 다듬고 휴대폰에서 최대 16명이 함께 즐길 수 있도록 했습니다.</p>
+      <p>그림의 윤곽과 색을 다듬고 휴대폰에서 11~16인 확장과 실험적 밸런스 패치를 즐길 수 있도록 했습니다.</p>
       <p class="muted">
         <a href="./licenses/pretendard.txt" target="_blank" rel="noreferrer">Pretendard</a> (OFL 1.1) ·
         <a href="./licenses/lucide.txt" target="_blank" rel="noreferrer">Lucide</a> (ISC/MIT) ·
