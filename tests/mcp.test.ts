@@ -106,6 +106,7 @@ test('MCP is opt-in, scoped to BASE_PATH and authenticated on every request', as
       'audit_government',
       'submit_inquiry',
       'countersign_order',
+      'submit_minutes',
     ].sort(),
   )
 })
@@ -139,6 +140,59 @@ test('only the lobby host configures independent modes, announced to every MCP p
     expect(snapshot.room!.game!.modes).toEqual({ ...defaultModes, ...modes, secretBallot: true })
     expect(snapshot.room!.game!.role).toBeNull()
   }
+})
+
+test('a 13-seat MCP cabinet can seal reports, audit and request an inquiry from concurrent snapshots', async () => {
+  let now = 0
+  store.close()
+  store = new Store(':memory:', () => now)
+  app = createApp(store, '/hitler', auth)
+  const bots = await Promise.all(Array.from({ length: 13 }, (_, i) => start('P' + i)))
+  const host = bots[0]
+  const room = (await call('create_room', { token: host.token, name: '의회' })).room!
+  for (const { token } of bots.slice(1)) await call('join_room', { id: room.id, token })
+  const read = (bot: typeof host) => call('get_state', { token: bot.token })
+  const act = (name: string, bot: typeof host, state: View, args = {}) =>
+    call(name, { token: bot.token, revision: state.revision, ...args })
+  const settings = Object.fromEntries(Object.keys(defaultModes).map((k) => [k, true]))
+  const configured = await act('set_balance_modes', host, await read(host), settings)
+  await act('start_game', host, configured)
+  now = 10001
+  const states = await Promise.all(bots.map(read))
+  const auditor = bots[states.findIndex((s) => s.room!.game!.audit)]
+  const [p, c, observer] = bots.filter((b) => b !== auditor)
+  const first = await act('select_first_president', host, states[0], { target: p.me.id })
+  const vote = await act('nominate_chancellor', p, first, { target: c.me.id })
+  await Promise.all(bots.map((b) => act('vote', b, vote, { vote: b === observer ? 'nein' : 'ja' })))
+  const cabinet = await read(p)
+  const hand = cabinet.room!.game!.hand
+  expect(cabinet.room!.game!.votes).toEqual({})
+  expect(cabinet.room!.game!.tally).toEqual({ ja: 12, nein: 1 })
+  const pair = await act('discard_policy', p, cabinet, { index: 2, confirmed: true })
+  const sealed = await act('enact_policy', c, pair, { index: 0, confirmed: true })
+  expect(sealed.room!.game!.phase).toBe('minutes')
+  await act('submit_minutes', p, sealed, { liberal: 0 })
+  expect((await read(c)).room!.game!.policyHistory[0].minutes).toBeUndefined()
+  let current = await act('submit_minutes', c, sealed, { liberal: 1 })
+  expect(current.room!.game!.policyHistory[0].minutes?.conflict).toBe(true)
+  if (current.room!.game!.phase === 'power') {
+    const order = await act('use_power', p, current, { target: observer.me.id, confirmed: true })
+    expect((await read(observer)).room!.game!.countersign?.proposed).toBeNull()
+    expect((await read(c)).availableTools).toContain('countersign_order')
+    const signed = await act('countersign_order', c, order, { approve: true })
+    current = await act('acknowledge', p, signed)
+  }
+  const before = await read(observer)
+  expect((await read(auditor)).availableTools).toContain('audit_government')
+  const result = await act('audit_government', auditor, current, { office: 'president' })
+  expect(result.room!.game!.audit?.reports[0].discard).toBe(hand[2])
+  expect((await read(observer)).room).toEqual(before.room)
+  await Promise.all(bots.map((b, i) => act('submit_inquiry', b, current, { request: i < 3 })))
+  const done = await read(host)
+  const record = done.room!.game!.policyHistory[0]
+  expect(record.inquiry?.liberal).toBe(hand.filter((s) => s === 'liberal').length)
+  expect(record.inquiry?.requesters).toHaveLength(3)
+  expect((await act('next_round', host, done)).room!.game!.phase).toBe('nominate')
 })
 
 test('AI tokens and human cookies cannot impersonate one another', async () => {

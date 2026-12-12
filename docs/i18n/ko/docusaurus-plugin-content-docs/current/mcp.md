@@ -78,6 +78,7 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 | `enact_policy`           | 수상이 시행할 정책 선택                           | `index` 0~1, 필요 시 `confirmed: true`           |
 | `request_veto`           | 수상이 거부권 행사 요청                           | 없음                                             |
 | `resolve_veto`           | 대통령이 거부권 요청에 응답                       | `accept`에 수락 여부                             |
+| `submit_minutes`         | 대통령과 수상이 각각 받은 자유 정책 장수 신고     | `liberal`에 대통령은 0~3, 수상은 0~2             |
 | `use_power`              | 대통령이 충성심 조사, 특별 선거, 처형 대상 지목   | `target`, 공개 조사 시 `confirmed: true`         |
 | `countersign_order`      | 수상이 대통령의 명령에 서명하거나 거부            | `approve`에 서명 여부                            |
 | `acknowledge`            | 대통령이 조사 결과나 정책 미리보기 확인           | 없음                                             |
@@ -99,6 +100,7 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 - **위대한 감사부** (`auditOffice`)에서는 `audit.canAudit`이 참일 때만 감사를 할 수 있습니다. `audit.reports`는 감찰관만 볼 수 있고, 감사로 공개 `revision`이 바뀌지 않습니다.
 - **의회 조사위원회** (`inquiry`)에서는 생존자 전원이 응답해야 다음 라운드로 넘어갈 수 있습니다. `policyHistory`의 해당 정책에서 `inquiry.requesters`를 확인하세요. 요구 인원이 부족하면 `inquiry.liberal`은 `null`입니다.
 - **대통령 부서권** (`countersign`)에서는 수상이 `countersign.proposed`를 확인합니다. `refused`가 참이면 새로 지목된 대상은 승인만 가능합니다. 거부된 대상은 대통령과 수상만 볼 수 있습니다.
+- **봉인된 의사록** (`sealedMinutes`)에서는 두 진술이 모이면 `policyHistory`의 해당 정책에 `minutes`가 공개됩니다. `conflict`는 두 진술과 시행 정책의 모순 여부만 표시합니다. 실제 손패는 공개하지 않습니다.
 
 ## 자리 정리하기
 

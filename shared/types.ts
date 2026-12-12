@@ -15,6 +15,7 @@ export type Phase =
   | 'president'
   | 'chancellor'
   | 'veto'
+  | 'minutes'
   | 'power'
   | 'countersign'
   | 'inspect'
@@ -26,6 +27,7 @@ export type RoomView = RoomInfo & { players: Player[]; version: number; modes: M
 export type Snapshot = { me: Player; room: RoomView | null; rooms: RoomInfo[]; now: number }
 
 export type PolicyRecord = {
+  minutes?: { president: number; chancellor: number; conflict: boolean } // claimed liberal counts, never actual hands
   inquiry?: { requesters: string[]; liberal: number | null } // null when threshold was missed
   party: Party
   slot: number // 1-based position on this party's track
@@ -36,6 +38,7 @@ export type PolicyRecord = {
 }
 
 export interface GameView {
+  minutesSubmitted: string[]
   countersign: { proposed: string | null; rejected: string | null; refused: boolean } | null
   inquiry: { remaining: number; required: number; submitted: number; mine: boolean | null } | null
   auditor: string | null // identity revealed only at game end
@@ -80,6 +83,7 @@ export interface GameView {
 }
 
 export type GameAction =
+  | { type: 'report'; liberal: number }
   | { type: 'countersign'; approve: boolean }
   | { type: 'inquiry'; request: boolean }
   | { type: 'audit'; office: Office }

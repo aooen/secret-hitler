@@ -236,6 +236,39 @@ test('public investigation requires consent and persists for all without reveali
     }
 })
 
+test('minutes seal either statement until both arrive and compare only claims and enacted policy', () => {
+  for (const policy of ['liberal', 'fascist'] as const)
+    for (let p = 0; p <= 3; p++)
+      for (let c = 0; c <= 2; c++) {
+        const { g, view, first, elect, pass, send } = table(13)
+        g.modes.sealedMinutes = true
+        first()
+        elect('b')
+        pass(policy)
+        expect(g.phase).toBe('minutes')
+        expect(() => send('b', { type: 'report', liberal: 3 })).toThrow()
+        expect(() => send('c', { type: 'report', liberal: 1 })).toThrow()
+        expect(() => send('a', { type: 'power', target: 'c' })).toThrow()
+        const firstId = policy === 'liberal' ? 'a' : 'b'
+        send(firstId, { type: 'report', liberal: firstId === 'a' ? p : c })
+        expect(() => send(firstId, { type: 'report', liberal: 1 })).toThrow()
+        Object.assign(g, restoreGame(JSON.stringify(g)))
+        for (const id of ['a', 'b', 'c']) {
+          expect(view(id).policyHistory[0].minutes).toBeUndefined()
+          expect(view(id)).not.toHaveProperty('sealed')
+          expect(view(id).minutesSubmitted).toEqual([firstId])
+        }
+        send(firstId === 'a' ? 'b' : 'a', { type: 'report', liberal: firstId === 'a' ? c : p })
+        expect(g.phase).toBe(policy === 'liberal' ? 'discuss' : 'power')
+        const possible = [c, c + 1].includes(p) && (policy === 'liberal' ? c >= 1 : c <= 1)
+        expect(view('c').policyHistory[0].minutes).toEqual({
+          president: p,
+          chancellor: c,
+          conflict: !possible,
+        })
+      }
+})
+
 test('orders need the chancellor signature, and a refused target stays private and cannot be retried', () => {
   for (const count of [0, 2, 3]) {
     const { g, view, first, elect, pass, send, next } = table(9)

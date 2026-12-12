@@ -35,6 +35,12 @@ export const modes = [
     description:
       '충성심 조사·특별 선거·처형 명령은 수상이 서명해야 집행됩니다. 수상은 정부당 한 번 거부할 수 있습니다. 거부 사실은 공개되지만 거부한 대상은 대통령과 수상만 압니다. 대통령은 다른 사람을 지목해야 합니다.',
   },
+  {
+    key: 'sealedMinutes',
+    title: '봉인된 의사록 모드',
+    description:
+      '정책 시행 직후 대통령과 수상이 각각 받은 카드 구성을 따로 신고합니다. 거짓 진술도 가능합니다. 둘 다 제출하면 동시에 공개하고, 두 진술과 시행 정책이 서로 모순되는지만 표시합니다. 자동 시행과 승리가 결정된 정책은 제외합니다.',
+  },
 ] as const
 export type Modes = Record<(typeof modes)[number]['key'], boolean>
 export const defaultModes = Object.fromEntries(modes.map((m) => [m.key, false])) as Modes

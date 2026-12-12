@@ -5,6 +5,7 @@
   import { parties, policies } from './labels'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
+  import MinutesSummary from './MinutesSummary.svelte'
 
   let {
     panel,
@@ -56,6 +57,13 @@
                   <td>{name(record.chancellor)}</td>
                 {/if}
               </tr>
+              {#if record.minutes}
+                <tr class:selected={focusSlot === record.party + record.slot}>
+                  <td colspan="4" class="extra">
+                    <MinutesSummary minutes={record.minutes} />
+                  </td>
+                </tr>
+              {/if}
               {#if record.inquiry}
                 {@const result = record.inquiry}
                 <tr class:selected={focusSlot === record.party + record.slot}>

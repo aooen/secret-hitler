@@ -121,11 +121,15 @@ try {
   await page.locator('[role=switch][aria-checked=true]').nth(1).waitFor()
   await tap('퍼블릭 리버럴 모드 설명')
   await page.getByText(/대상과 소속 정당이 모두에게/).waitFor()
+  await page.getByRole('switch', { name: '봉인된 의사록 모드' }).tap()
+  await page.locator('[role=switch][aria-checked=true]').nth(2).waitFor()
+  await tap('봉인된 의사록 모드 설명')
+  await page.getByText(/거짓 진술도 가능합니다/).waitFor()
   await tap('닫기')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await seats.first().waitFor()
   const settings = (await get(context.request)).room!.modes
-  assert(settings.secretHitler && settings.publicLiberal && !settings.secretBallot)
+  assert(settings.secretHitler && settings.publicLiberal && settings.sealedMinutes && !settings.secretBallot)
   const guest = await browser.newPage({ serviceWorkers: 'block' })
   await guest.route('**/*', (route) =>
     new URL(route.request().url()).origin === server.url.origin ? route.continue() : route.abort(),

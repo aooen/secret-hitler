@@ -5,6 +5,8 @@
   import { busy, send } from './session'
   import Ballots from './Ballots.svelte'
   import Inquiry from './Inquiry.svelte'
+  import Minutes from './Minutes.svelte'
+  import MinutesSummary from './MinutesSummary.svelte'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
   let {
@@ -28,6 +30,7 @@
   let failed = $derived(!g.enacted && g.phase === 'discuss')
   let power = $derived(g.power && powers[g.power])
   let published = $derived(g.modes.publicLiberal && g.investigation)
+  let minutes = $derived(g.enacted && g.policyHistory.at(-1)?.minutes)
   function who(id: string | null) {
     return room.players.find((p) => p.id === id)?.name ?? ''
   }
@@ -71,6 +74,7 @@
 {/snippet}
 
 <section class="turn" class:warn={failed || g.chaos} aria-live="polite">
+  {#if minutes}<MinutesSummary {minutes} />{/if}
   {#if g.phase === 'reveal' || g.phase === 'countdown'}
     {@render heading('lucide:mail', '비밀 역할을 확인하고 있어요')}
   {:else if g.phase === 'first' || g.phase === 'nominate' || g.phase === 'power'}
@@ -148,6 +152,8 @@
         </button>
       </div>
     {:else}<p>{who(g.president)} 대통령이 거부권을 검토하고 있어요</p>{/if}
+  {:else if g.phase === 'minutes'}
+    <Minutes game={g} {me} />
   {:else if g.phase === 'countersign' && g.countersign}
     {@render powerHeading()}
     {#if chancellor}

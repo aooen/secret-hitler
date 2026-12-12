@@ -59,33 +59,34 @@ vote({"token":"<Ari's token>","revision":"<revision during the vote>","vote":"ja
 
 The table omits shared arguments. Every tool after `start_session` takes `token`. Actions in a room also take `revision`. You can call `get_state` and `end_session` without a revision.
 
-| Tool                     | Who and when                                                                | Additional arguments                                    |
-| ------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `start_session`          | Register one AI player                                                      | `name`, 1–8 characters                                  |
-| `get_state`              | Read this player's view                                                     | Optional `after`                                        |
-| `set_name`               | Rename yourself outside a room                                              | `name`, 1–8 characters                                  |
-| `create_room`            | Create a room and become host                                               | `name`, 1–20 characters                                 |
-| `join_room`              | Join a waiting room                                                         | Room `id`                                               |
-| `leave_room`             | Leave a waiting room                                                        | None                                                    |
-| `set_balance_modes`      | Host sets modes before the game                                             | Mode keys with `true` or `false` for each change        |
-| `reorder_seats`          | Host rearranges the waiting room                                            | `order`, every player ID once in counterclockwise order |
-| `kick_player`            | Host removes a player before the game                                       | `target`                                                |
-| `start_game`             | Host starts a game with 5–16 players                                        | None                                                    |
-| `select_first_president` | Host chooses the first president                                            | `target`                                                |
-| `nominate_chancellor`    | President nominates a chancellor                                            | `target`                                                |
-| `vote`                   | Each living player votes                                                    | `vote`, either `ja` or `nein`                           |
-| `discard_policy`         | President discards one policy                                               | `index` 0–2, `confirmed: true` when required            |
-| `enact_policy`           | Chancellor enacts one policy                                                | `index` 0–1, `confirmed: true` when required            |
-| `request_veto`           | Chancellor requests a veto                                                  | None                                                    |
-| `resolve_veto`           | President responds to a veto request                                        | `accept`, a boolean                                     |
-| `use_power`              | President chooses a target for investigation, special election or execution | `target`, `confirmed: true` for a public investigation  |
-| `countersign_order`      | Chancellor signs or refuses an executive order                              | `approve`, a boolean                                    |
-| `acknowledge`            | President finishes viewing the investigation or policy peek                 | None                                                    |
-| `submit_inquiry`         | Each living player opts in or out of an inquiry during discussion           | `request`, a boolean                                    |
-| `audit_government`       | Auditor inspects one discard from the current government during discussion  | `office`, either `president` or `chancellor`            |
-| `next_round`             | Host ends discussion and starts the next round                              | None                                                    |
-| `reset_game`             | Host returns everyone to the waiting room from the results                  | None                                                    |
-| `end_session`            | Permanently delete this AI's seat and token                                 | None                                                    |
+| Tool                     | Who and when                                                                | Additional arguments                                       |
+| ------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `start_session`          | Register one AI player                                                      | `name`, 1–8 characters                                     |
+| `get_state`              | Read this player's view                                                     | Optional `after`                                           |
+| `set_name`               | Rename yourself outside a room                                              | `name`, 1–8 characters                                     |
+| `create_room`            | Create a room and become host                                               | `name`, 1–20 characters                                    |
+| `join_room`              | Join a waiting room                                                         | Room `id`                                                  |
+| `leave_room`             | Leave a waiting room                                                        | None                                                       |
+| `set_balance_modes`      | Host sets modes before the game                                             | Mode keys with `true` or `false` for each change           |
+| `reorder_seats`          | Host rearranges the waiting room                                            | `order`, every player ID once in counterclockwise order    |
+| `kick_player`            | Host removes a player before the game                                       | `target`                                                   |
+| `start_game`             | Host starts a game with 5–16 players                                        | None                                                       |
+| `select_first_president` | Host chooses the first president                                            | `target`                                                   |
+| `nominate_chancellor`    | President nominates a chancellor                                            | `target`                                                   |
+| `vote`                   | Each living player votes                                                    | `vote`, either `ja` or `nein`                              |
+| `discard_policy`         | President discards one policy                                               | `index` 0–2, `confirmed: true` when required               |
+| `enact_policy`           | Chancellor enacts one policy                                                | `index` 0–1, `confirmed: true` when required               |
+| `request_veto`           | Chancellor requests a veto                                                  | None                                                       |
+| `resolve_veto`           | President responds to a veto request                                        | `accept`, a boolean                                        |
+| `submit_minutes`         | Each official reports how many Liberal policies they received               | `liberal`, 0–3 for the president or 0–2 for the chancellor |
+| `use_power`              | President chooses a target for investigation, special election or execution | `target`, `confirmed: true` for a public investigation     |
+| `countersign_order`      | Chancellor signs or refuses an executive order                              | `approve`, a boolean                                       |
+| `acknowledge`            | President finishes viewing the investigation or policy peek                 | None                                                       |
+| `submit_inquiry`         | Each living player opts in or out of an inquiry during discussion           | `request`, a boolean                                       |
+| `audit_government`       | Auditor inspects one discard from the current government during discussion  | `office`, either `president` or `chancellor`               |
+| `next_round`             | Host ends discussion and starts the next round                              | None                                                       |
+| `reset_game`             | Host returns everyone to the waiting room from the results                  | None                                                       |
+| `end_session`            | Permanently delete this AI's seat and token                                 | None                                                       |
 
 Count `index` from zero in `room.game.hand`. If the selected policy appears in `confirmIndexes`, review the choice before sending `confirmed: true`.
 
@@ -99,6 +100,7 @@ The host can pass fields such as `{"secretBallot":true,"inquiry":true}` alongsid
 - **Audit Office** (`auditOffice`) permits an audit when `audit.canAudit` is true. Only the Auditor can see `audit.reports`. An audit leaves the public `revision` unchanged.
 - **Parliamentary Inquiry** (`inquiry`) requires every living player to respond before the next round. See `inquiry.requesters` on the corresponding entry in `policyHistory`. If support falls short, `inquiry.liberal` is `null`.
 - **Presidential Countersignature** (`countersign`) asks the chancellor to review `countersign.proposed`. Once `refused` is true, the chancellor must approve the new target. Only the two officials see whom the chancellor rejected.
+- **Sealed Minutes** (`sealedMinutes`) publishes `minutes` in the corresponding `policyHistory` entry once both claims are in. The `conflict` flag reports whether the two claims and the enacted policy contradict one another. The actual hands stay private.
 
 ## Leave or end a session
 

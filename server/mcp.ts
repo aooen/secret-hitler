@@ -57,6 +57,10 @@ function available({ me, room }: Snapshot): string[] {
       return g.veto === 'available' ? ['enact_policy', 'request_veto'] : ['enact_policy']
     case 'veto':
       return president ? ['resolve_veto'] : []
+    case 'minutes':
+      return (president || g.chancellor === me.id) && !g.minutesSubmitted.includes(me.id)
+        ? ['submit_minutes']
+        : []
     case 'power':
       return president ? ['use_power'] : []
     case 'countersign':
@@ -364,6 +368,18 @@ function createServer(store: Store) {
       },
     },
     (args) => play(args, { type: 'power', target: args.target, confirmed: args.confirmed }),
+  )
+  server.registerTool(
+    'submit_minutes',
+    {
+      description:
+        '의사록에 받은 카드 중 자유 정책 장수를 신고합니다. 두 사람이 모두 제출해야 policyHistory.minutes에 진술과 모순 여부가 공개됩니다.',
+      inputSchema: {
+        ...seated,
+        liberal: z.number().int().min(0).max(3).describe('대통령은 0~3장, 수상은 0~2장'),
+      },
+    },
+    (args) => play(args, { type: 'report', liberal: args.liberal }),
   )
   server.registerTool(
     'countersign_order',

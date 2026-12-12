@@ -103,6 +103,9 @@ function parseRequest(input: unknown): RequestBody {
     case 'countersign':
       check(typeof action.approve === 'boolean')
       break
+    case 'report':
+      check(Number.isInteger(action.liberal))
+      break
     case 'discard':
     case 'enact':
       check(
@@ -391,9 +394,11 @@ export class Store {
     const parallel =
       game?.phase === 'vote' && a.type === 'vote'
         ? Object.keys(game.votes).length
-        : game?.phase === 'discuss' && (a.type === 'inquiry' || a.type === 'audit')
-          ? Object.keys(game.inquiryVotes).length
-          : 0
+        : game?.phase === 'minutes' && a.type === 'report'
+          ? Object.keys(game.sealed).length
+          : game?.phase === 'discuss' && (a.type === 'inquiry' || a.type === 'audit')
+            ? Object.keys(game.inquiryVotes).length
+            : 0
     check(
       typeof body.version === 'number' &&
         Number.isInteger(body.version) &&

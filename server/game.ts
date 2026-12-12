@@ -32,7 +32,9 @@ export type Game = Omit<
   | 'audit'
   | 'inquiry'
   | 'countersign'
+  | 'minutesSubmitted'
 > & {
+  sealed: Record<string, number>
   proposed: string | null
   rejected: string | null
   inquiryVotes: Record<string, boolean>
@@ -76,6 +78,7 @@ export function newGame(players: Player[], now: number, modes = defaultModes): G
     inquiryVotes: {},
     proposed: null,
     rejected: null,
+    sealed: {},
     id: crypto.randomUUID(),
     phase: 'countdown',
     step: 0,
@@ -184,6 +187,7 @@ export function restoreGame(json: string): Game {
   g.auditReports ??= []
   g.discards ??= {}
   g.inquiryVotes ??= {}
+  g.sealed ??= {}
   g.proposed ??= null
   g.rejected ??= null
   // Older saves only identify the current round. Leave earlier slots unattributed.
@@ -202,6 +206,11 @@ function enact(g: Game, policy: Party) {
   // Refill below three after a policy. If a peek precedes legislation,
   // do the pre-session refill now so the president sees the actual top cards.
   replenish(g, g.power === 'peek' ? 3 : 2)
+  if (g.modes.sealedMinutes && !g.chaos) return enter(g, 'minutes')
+  afterLegislation(g)
+}
+
+function afterLegislation(g: Game) {
   enter(g, g.power === 'peek' ? 'inspect' : g.power ? 'power' : 'discuss')
 }
 
@@ -313,6 +322,19 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
   const president = g.president === actorId
   const chancellor = g.chancellor === actorId
   switch (action.type) {
+    case 'report': {
+      check(g.phase === 'minutes' && (president || chancellor) && !Object.hasOwn(g.sealed, actorId))
+      check(Number.isInteger(action.liberal) && action.liberal >= 0 && action.liberal <= (president ? 3 : 2))
+      g.sealed[actorId] = action.liberal
+      const p = g.sealed[g.president!],
+        c = g.sealed[g.chancellor!]
+      if (p === undefined || c === undefined) return
+      // Compare public claims only. A plausible lie is not evidence of a contradiction.
+      const conflict = p < c || p - c > 1 || (g.enacted === 'liberal' ? c === 0 : c === 2)
+      g.policyHistory.at(-1)!.minutes = { president: p, chancellor: c, conflict }
+      g.sealed = {}
+      return afterLegislation(g)
+    }
     case 'countersign': {
       check(g.phase === 'countersign' && chancellor && g.proposed && typeof action.approve === 'boolean')
       const target = g.proposed
@@ -452,6 +474,7 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     step: g.step,
     deadline: g.deadline,
     round: g.round,
+    minutesSubmitted: Object.keys(g.sealed),
     inquiry: pendingInquiry(g, players, actorId),
     auditor: g.phase === 'end' ? g.auditor : null,
     audit:
