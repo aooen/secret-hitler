@@ -16,6 +16,7 @@ export type Phase =
   | 'chancellor'
   | 'veto'
   | 'power'
+  | 'countersign'
   | 'inspect'
   | 'discuss'
   | 'end'
@@ -35,6 +36,7 @@ export type PolicyRecord = {
 }
 
 export interface GameView {
+  countersign: { proposed: string | null; rejected: string | null; refused: boolean } | null
   inquiry: { remaining: number; required: number; submitted: number; mine: boolean | null } | null
   auditor: string | null // identity revealed only at game end
   audit: { remaining: number; canAudit: boolean; reports: AuditReport[] } | null
@@ -78,6 +80,7 @@ export interface GameView {
 }
 
 export type GameAction =
+  | { type: 'countersign'; approve: boolean }
   | { type: 'inquiry'; request: boolean }
   | { type: 'audit'; office: Office }
   | { type: 'first' | 'nominate'; target: string }

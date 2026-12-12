@@ -27,6 +27,13 @@
         style: g.investigation,
       }
     }
+    if (g.phase === 'power' && g.countersign?.refused)
+      return {
+        title: '수상 서명 거부',
+        sub: '대통령이 대상을 다시 지목합니다',
+        icon: 'boxicons:stamp',
+        style: 'vetoed',
+      }
     if (g.phase === 'power' || (g.phase === 'inspect' && g.power === 'peek')) {
       return {
         title: powers[g.power!],

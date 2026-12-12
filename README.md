@@ -31,6 +31,7 @@ The host can combine these optional modes in the waiting room. All are off by de
 - **Secret Ballot** publishes only the totals. Individual choices stay private even after the game.
 - **Audit Office** lets one Liberal secretly inspect a discard during discussion, once per government and twice per game.
 - **Parliamentary Inquiry** reveals how many policies of each color the president drew if at least a fifth of living players request it. It can succeed twice per game.
+- **Presidential Countersignature** requires the chancellor to sign executive orders. One refusal per government forces the president to choose another target.
 
 ## 11–16 player extension
 

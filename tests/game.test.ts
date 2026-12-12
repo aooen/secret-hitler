@@ -236,6 +236,48 @@ test('public investigation requires consent and persists for all without reveali
     }
 })
 
+test('orders need the chancellor signature, and a refused target stays private and cannot be retried', () => {
+  for (const count of [0, 2, 3]) {
+    const { g, view, first, elect, pass, send, next } = table(9)
+    g.modes.countersign = true
+    g.modes.publicLiberal = true
+    first()
+    g.policies.fascist = count
+    elect('b')
+    pass('fascist')
+    const candidates = view('e').eligible
+    const order = { type: 'power', target: 'c', confirmed: true } as const
+    send('a', order)
+    expect(view('e')).toMatchObject({
+      phase: 'countersign',
+      target: null,
+      dead: [],
+      publicInvestigations: [],
+      countersign: { proposed: null, rejected: null, refused: false },
+    })
+    expect(view('b').countersign?.proposed).toBe('c')
+    if (count === 2) expect(view('e').nextPresident).toBeNull()
+    expect(() => send('a', { type: 'countersign', approve: true })).toThrow()
+    send('b', { type: 'countersign', approve: false })
+    expect(view('e').eligible).toEqual(candidates)
+    expect(view('e').countersign).toEqual({ proposed: null, rejected: null, refused: true })
+    expect(view('a').eligible).not.toContain('c')
+    expect(() => send('a', order)).toThrow()
+    send('a', { ...order, target: 'd' })
+    expect(() => send('b', { type: 'countersign', approve: false })).toThrow()
+    send('b', { type: 'countersign', approve: true })
+    expect(g.target).toBe('d')
+    if (count === 0) {
+      expect(view('e').investigation).toBe('liberal')
+      send('a', { type: 'ack' })
+    }
+    if (count === 3) expect(g.dead).toEqual(['d'])
+    next()
+    if (count === 2) expect(g.president).toBe('d')
+    expect(view('a').countersign).toBeNull()
+  }
+})
+
 test('inquiries seal responses, require one fifth of survivors and expose only the original count twice', () => {
   const { g, first, elect, pass, next, send, view } = table(13)
   g.modes.inquiry = true

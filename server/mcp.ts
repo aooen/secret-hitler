@@ -59,6 +59,8 @@ function available({ me, room }: Snapshot): string[] {
       return president ? ['resolve_veto'] : []
     case 'power':
       return president ? ['use_power'] : []
+    case 'countersign':
+      return g.chancellor === me.id ? ['countersign_order'] : []
     case 'inspect':
       return president ? ['acknowledge'] : []
     case 'discuss': {
@@ -362,6 +364,15 @@ function createServer(store: Store) {
       },
     },
     (args) => play(args, { type: 'power', target: args.target, confirmed: args.confirmed }),
+  )
+  server.registerTool(
+    'countersign_order',
+    {
+      description:
+        '수상이 대통령 명령의 대상(countersign.proposed)을 확인하고 서명합니다. refused가 true이면 승인만 가능합니다.',
+      inputSchema: { ...seated, approve: z.boolean().describe('서명 true, 거부 false') },
+    },
+    (args) => play(args, { type: 'countersign', approve: args.approve }),
   )
   server.registerTool(
     'acknowledge',

@@ -29,6 +29,12 @@ export const modes = [
     description:
       '정책 시행 후 토론에서 생존자 전원이 국정조사 요구 여부를 비공개로 제출합니다. 전원 제출 후 요구자를 공개하고, 생존자의 5분의 1 이상이 요구하면 대통령이 받은 세 장의 색상별 장수만 공개합니다. 한 판에 두 번까지 발동하며 자동 시행은 제외합니다.',
   },
+  {
+    key: 'countersign',
+    title: '대통령 부서권 모드',
+    description:
+      '충성심 조사·특별 선거·처형 명령은 수상이 서명해야 집행됩니다. 수상은 정부당 한 번 거부할 수 있습니다. 거부 사실은 공개되지만 거부한 대상은 대통령과 수상만 압니다. 대통령은 다른 사람을 지목해야 합니다.',
+  },
 ] as const
 export type Modes = Record<(typeof modes)[number]['key'], boolean>
 export const defaultModes = Object.fromEntries(modes.map((m) => [m.key, false])) as Modes

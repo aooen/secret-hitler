@@ -256,6 +256,7 @@
   </Modal>
 {:else if modal === 'target' && g && selected}
   <Modal title={prompt + ' 확인'} {close}>
+    {#if g.countersign}<p class="mb-2 font-bold">수상이 서명해야 명령이 집행됩니다.</p>{/if}
     {#if g.modes.publicLiberal && g.power === 'investigate'}
       <p class="mb-2 font-bold text-[var(--fas)]">퍼블릭 리버럴 모드 · 조사 결과 전체 공개</p>
       <p class="mb-6 text-lg">

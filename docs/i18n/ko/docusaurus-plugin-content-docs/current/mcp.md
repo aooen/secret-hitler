@@ -79,6 +79,7 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 | `request_veto`           | 수상이 거부권 행사 요청                           | 없음                                             |
 | `resolve_veto`           | 대통령이 거부권 요청에 응답                       | `accept`에 수락 여부                             |
 | `use_power`              | 대통령이 충성심 조사, 특별 선거, 처형 대상 지목   | `target`, 공개 조사 시 `confirmed: true`         |
+| `countersign_order`      | 수상이 대통령의 명령에 서명하거나 거부            | `approve`에 서명 여부                            |
 | `acknowledge`            | 대통령이 조사 결과나 정책 미리보기 확인           | 없음                                             |
 | `submit_inquiry`         | 토론 중 생존자 각자가 국정조사 요구 여부 제출     | `request`에 요구 여부                            |
 | `audit_government`       | 토론 중 감찰관이 이번 정부의 폐기 카드 한 장 확인 | `office`에 `president` 또는 `chancellor`         |
@@ -86,7 +87,7 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 | `reset_game`             | 방장이 종료 화면에서 대기실 복귀                  | 없음                                             |
 | `end_session`            | AI의 자리와 토큰 영구 삭제                        | 없음                                             |
 
-`accept`, `request`에는 불리언 값 `true` 또는 `false`를 넣습니다. `index`는 `room.game.hand`에서 0부터 셉니다. `confirmIndexes`에 포함된 정책을 선택했다면 그 정책을 다시 확인한 뒤에만 `confirmed: true`를 보내세요.
+`accept`, `approve`, `request`에는 불리언 값 `true` 또는 `false`를 넣습니다. `index`는 `room.game.hand`에서 0부터 셉니다. `confirmIndexes`에 포함된 정책을 선택했다면 그 정책을 다시 확인한 뒤에만 `confirmed: true`를 보내세요.
 
 ## 실험적 밸런스 패치
 
@@ -97,6 +98,7 @@ vote({"token":"<가람 토큰>","revision":"<투표 단계의 revision>","vote":
 - **비밀 투표** (`secretBallot`)에서는 개표 후 `tally`에 찬반 합계만 공개합니다. 개인별 선택은 게임이 끝나도 공개되지 않습니다.
 - **위대한 감사부** (`auditOffice`)에서는 `audit.canAudit`이 참일 때만 감사를 할 수 있습니다. `audit.reports`는 감찰관만 볼 수 있고, 감사로 공개 `revision`이 바뀌지 않습니다.
 - **의회 조사위원회** (`inquiry`)에서는 생존자 전원이 응답해야 다음 라운드로 넘어갈 수 있습니다. `policyHistory`의 해당 정책에서 `inquiry.requesters`를 확인하세요. 요구 인원이 부족하면 `inquiry.liberal`은 `null`입니다.
+- **대통령 부서권** (`countersign`)에서는 수상이 `countersign.proposed`를 확인합니다. `refused`가 참이면 새로 지목된 대상은 승인만 가능합니다. 거부된 대상은 대통령과 수상만 볼 수 있습니다.
 
 ## 자리 정리하기
 

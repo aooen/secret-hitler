@@ -31,7 +31,10 @@ export type Game = Omit<
   | 'tally'
   | 'audit'
   | 'inquiry'
+  | 'countersign'
 > & {
+  proposed: string | null
+  rejected: string | null
   inquiryVotes: Record<string, boolean>
   auditReports: AuditReport[]
   discards: Partial<Record<Office, Party>>
@@ -71,6 +74,8 @@ export function newGame(players: Player[], now: number, modes = defaultModes): G
     auditReports: [],
     discards: {},
     inquiryVotes: {},
+    proposed: null,
+    rejected: null,
     id: crypto.randomUUID(),
     phase: 'countdown',
     step: 0,
@@ -179,6 +184,8 @@ export function restoreGame(json: string): Game {
   g.auditReports ??= []
   g.discards ??= {}
   g.inquiryVotes ??= {}
+  g.proposed ??= null
+  g.rejected ??= null
   // Older saves only identify the current round. Leave earlier slots unattributed.
   g.policyHistory ??= g.enacted ? [policyRecord(g, g.enacted)] : []
   return g
@@ -263,6 +270,8 @@ function nextRound(g: Game, players: Player[]) {
   g.votes = {}
   g.discards = {}
   g.inquiryVotes = {}
+  g.proposed = null
+  g.rejected = null
   g.veto = null
   g.enacted = null
   g.chaos = false
@@ -304,6 +313,15 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
   const president = g.president === actorId
   const chancellor = g.chancellor === actorId
   switch (action.type) {
+    case 'countersign': {
+      check(g.phase === 'countersign' && chancellor && g.proposed && typeof action.approve === 'boolean')
+      const target = g.proposed
+      check(action.approve || !g.rejected, '이미 한 번 서명을 거부했습니다.')
+      g.proposed = null
+      if (action.approve) return executive(g, target)
+      g.rejected = target
+      return enter(g, 'power')
+    }
     case 'inquiry': {
       const poll = pendingInquiry(g, players, actorId)
       check(poll && poll.mine === null && !g.dead.includes(actorId) && typeof action.request === 'boolean')
@@ -344,6 +362,11 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
           action.confirmed === true,
           '퍼블릭 리버럴 모드에서는 조사 결과가 모두에게 공개됩니다. 다시 확인해 주세요.',
         )
+      }
+      if (g.modes.countersign) {
+        check(action.target !== g.rejected, '수상이 거부한 대상은 다시 지목할 수 없습니다.')
+        g.proposed = action.target
+        return enter(g, 'countersign')
       }
       return executive(g, action.target)
     case 'vote':
@@ -415,6 +438,7 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     : []
   const president = g.president === actorId
   const inspect = g.phase === 'inspect' && president
+  const signatory = president || actorId === g.chancellor
   const publicResult = g.modes.publicLiberal && (g.phase === 'inspect' || g.phase === 'discuss')
   const presidentOrder = upcomingPresidents(g, players)
   const ballots = Object.values(g.votes)
@@ -445,7 +469,16 @@ export function viewGame(g: Game, players: Player[], actorId: string): GameView 
     dead: [...g.dead],
     nextPresident: presidentOrder[0] ?? null,
     presidentOrder,
-    eligible: eligible(g, players),
+    // Observers cannot infer the rejected name from a missing candidate.
+    eligible: eligible(g, players).filter((id) => !signatory || id !== g.rejected),
+    countersign:
+      g.modes.countersign && g.power && g.power !== 'peek'
+        ? {
+            proposed: signatory ? g.proposed : null,
+            rejected: signatory ? g.rejected : null,
+            refused: !!g.rejected,
+          }
+        : null,
     voted: secret ? [] : players.map((p) => p.id).filter((id) => Object.hasOwn(g.votes, id)),
     voteCount: ballots.length,
     tally: g.phase !== 'vote' && ballots.length ? { ja, nein: ballots.length - ja } : null,

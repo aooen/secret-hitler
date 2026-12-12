@@ -100,6 +100,9 @@ function parseRequest(input: unknown): RequestBody {
     case 'inquiry':
       check(typeof action.request === 'boolean')
       break
+    case 'countersign':
+      check(typeof action.approve === 'boolean')
+      break
     case 'discard':
     case 'enact':
       check(

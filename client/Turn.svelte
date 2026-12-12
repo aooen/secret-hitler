@@ -75,6 +75,11 @@
     {@render heading('lucide:mail', '비밀 역할을 확인하고 있어요')}
   {:else if g.phase === 'first' || g.phase === 'nominate' || g.phase === 'power'}
     {#if g.phase === 'power'}{@render powerHeading()}{/if}
+    {#if g.phase === 'power' && g.countersign?.refused}
+      <p class="red">
+        수상이 서명을 거부했습니다. {president ? '다른 대상을 고르세요.' : '대통령이 다시 지목합니다.'}
+      </p>
+    {/if}
     {#if selecting}
       <button class="choose" onclick={list}>
         {#if g.phase === 'first'}첫 대통령을 선택하세요
@@ -143,6 +148,31 @@
         </button>
       </div>
     {:else}<p>{who(g.president)} 대통령이 거부권을 검토하고 있어요</p>{/if}
+  {:else if g.phase === 'countersign' && g.countersign}
+    {@render powerHeading()}
+    {#if chancellor}
+      <h2>{who(g.countersign.proposed)} · {power} 명령에 서명할까요?</h2>
+      {#if g.power === 'investigate' && g.modes.publicLiberal}
+        <p class="red">서명하면 조사 결과가 모두에게 공개됩니다</p>
+      {/if}
+      <div class="actions">
+        {#if !g.countersign.refused}
+          <button
+            class="secondary"
+            disabled={$busy}
+            onclick={() => send({ type: 'countersign', approve: false })}
+          >
+            서명 거부
+          </button>
+        {/if}
+        <button class="primary" disabled={$busy} onclick={() => send({ type: 'countersign', approve: true })}>
+          서명 승인
+        </button>
+      </div>
+    {:else}
+      {@render heading('lucide:hourglass', who(g.chancellor) + ' 수상의 서명을 기다리고 있어요')}
+      {#if president}<p>명령 대상 · {who(g.countersign.proposed)}</p>{/if}
+    {/if}
   {:else if g.phase === 'inspect'}
     {@render powerHeading()}
     {#if published}

@@ -79,6 +79,7 @@ The table omits shared arguments. Every tool after `start_session` takes `token`
 | `request_veto`           | Chancellor requests a veto                                                  | None                                                    |
 | `resolve_veto`           | President responds to a veto request                                        | `accept`, a boolean                                     |
 | `use_power`              | President chooses a target for investigation, special election or execution | `target`, `confirmed: true` for a public investigation  |
+| `countersign_order`      | Chancellor signs or refuses an executive order                              | `approve`, a boolean                                    |
 | `acknowledge`            | President finishes viewing the investigation or policy peek                 | None                                                    |
 | `submit_inquiry`         | Each living player opts in or out of an inquiry during discussion           | `request`, a boolean                                    |
 | `audit_government`       | Auditor inspects one discard from the current government during discussion  | `office`, either `president` or `chancellor`            |
@@ -97,6 +98,7 @@ The host can pass fields such as `{"secretBallot":true,"inquiry":true}` alongsid
 - **Secret Ballot** (`secretBallot`) publishes only the totals in `tally`. Individual choices stay private even after the game.
 - **Audit Office** (`auditOffice`) permits an audit when `audit.canAudit` is true. Only the Auditor can see `audit.reports`. An audit leaves the public `revision` unchanged.
 - **Parliamentary Inquiry** (`inquiry`) requires every living player to respond before the next round. See `inquiry.requesters` on the corresponding entry in `policyHistory`. If support falls short, `inquiry.liberal` is `null`.
+- **Presidential Countersignature** (`countersign`) asks the chancellor to review `countersign.proposed`. Once `refused` is true, the chancellor must approve the new target. Only the two officials see whom the chancellor rejected.
 
 ## Leave or end a session
 
