@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GameView, Player } from '../shared/types'
+  import { t } from './i18n'
   import { busy, send } from './session'
   import Modal from './Modal.svelte'
   import Icon from './Icon.svelte'
@@ -11,33 +12,36 @@
 
 {#if poll}
   <div class="poll">
-    <span>국정조사 {poll.remaining}회 남음 · {poll.required}명 필요</span>
-    <b>{poll.submitted} / {players.length - game.dead.length} 제출</b>
+    <span>{$t('inquiry.remaining', { count: poll.remaining, required: poll.required })}</span>
+    <b>{$t('inquiry.submitted', { count: poll.submitted, total: players.length - game.dead.length })}</b>
   </div>
   {#if !dead && poll.mine === null}
     <div class="flex w-full gap-2">
       <button class="secondary" disabled={$busy} onclick={() => send({ type: 'inquiry', request: false })}>
-        요구 안 함
+        {$t('inquiry.skip')}
       </button>
       <button class="primary" disabled={$busy} onclick={() => send({ type: 'inquiry', request: true })}>
-        국정조사 요구
+        {$t('inquiry.request')}
       </button>
     </div>
   {:else}
     <span class="text-sm">
-      {dead ? '' : poll.mine ? '요구 제출 · ' : '요구 안 함 · '}전원 제출 후 공개됩니다
+      {#if !dead}{poll.mine ? $t('inquiry.requested') : $t('inquiry.skipped')} ·
+      {/if}{$t('inquiry.pending')}
     </span>
   {/if}
 {:else if result}
   {@const count = result.liberal}
   <button class="result" onclick={() => (open = true)}>
-    국정조사 · {count === null ? '요구 인원 미달' : '자유 ' + count + '장 / 파시스트 ' + (3 - count) + '장'}
+    {$t('inquiry.title')} · {count === null
+      ? $t('inquiry.failed')
+      : $t('inquiry.summary', { liberal: count, fascist: 3 - count })}
     <Icon name="lucide:chevron-right" size={16} />
   </button>
   {#if open}
-    <Modal title="국정조사 결과" close={() => (open = false)}>
+    <Modal title={$t('inquiry.result')} close={() => (open = false)}>
       <div class="text-left font-semibold">
-        <p>조사 요구 {result.requesters.length}명</p>
+        <p>{$t('inquiry.requesters', { count: result.requesters.length })}</p>
         <p class="muted my-2">
           {players
             .filter((p) => result.requesters.includes(p.id))
@@ -45,10 +49,10 @@
             .join(', ')}
         </p>
         {#if count === null}
-          <p>요구 인원이 부족해 조사를 진행하지 않았습니다.</p>
+          <p>{$t('inquiry.notEnough')}</p>
         {:else}
-          <p>대통령이 받은 정책 카드</p>
-          <p>자유 {count}장 · 파시스트 {3 - count}장</p>
+          <p>{$t('inquiry.hand')}</p>
+          <p>{$t('inquiry.composition', { liberal: count, fascist: 3 - count })}</p>
         {/if}
       </div>
     </Modal>

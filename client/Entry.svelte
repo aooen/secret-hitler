@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art, t, languages, locale, selectLanguage } from './i18n'
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
@@ -27,14 +28,26 @@
     {/each}
   </div>
   <div class="frame"></div>
+  <label class="language">
+    <Icon name="lucide:languages" size={16} />
+    <select
+      aria-label={$t('entry.language')}
+      value={$locale}
+      onchange={(event) => selectLanguage(event.currentTarget.value)}
+    >
+      {#each languages as language (language.code)}
+        <option lang={language.code} value={language.code}>{language.name}</option>
+      {/each}
+    </select>
+  </label>
   <div class="registration">
     <div class="brand">
       <div class="stars" aria-hidden="true"><span>★</span>★<span>★</span></div>
-      <h1><img src="./art/logo.png" alt="시크릿 히틀러" /></h1>
+      <h1><img src="{$art}logo.png" alt={$t('rooms.title')} /></h1>
     </div>
     <form onsubmit={enter}>
       <label for="name" class="mb-2.5 flex items-center justify-between font-extrabold">
-        플레이어 이름
+        {$t('entry.name')}
         <span class="text-sm font-medium muted tabular-nums">{[...name].length} / 8</span>
       </label>
       <div class="field">
@@ -43,7 +56,7 @@
           id="name"
           bind:this={input}
           bind:value={name}
-          placeholder="이름을 입력하세요"
+          placeholder={$t('entry.placeholder')}
           autocomplete="off"
           maxlength={8}
           enterkeyhint="go"
@@ -51,24 +64,30 @@
         />
       </div>
       <button type="submit" disabled={$busy} class="primary mt-3.5">
-        로비 입장 <Icon name="lucide:arrow-right" size={22} />
+        {$t('entry.enter')}
+        <Icon name="lucide:arrow-right" size={22} />
       </button>
       <div class="meta flex items-center justify-center gap-2">
-        <Icon name="lucide:users-round" size={17} /> 5–16인 <span>·</span> 오프라인 플레이
+        <Icon name="lucide:users-round" size={17} />
+        {$t('entry.players')} <span>·</span>
+        {$t('entry.local')}
       </div>
     </form>
   </div>
-  <button class="credits" aria-label="제작 정보" onclick={() => (credits = true)}>
-    <Icon name="lucide:info" size={15} /> 제작 정보
+  <button class="credits" aria-label={$t('entry.credits')} onclick={() => (credits = true)}>
+    <Icon name="lucide:info" size={15} />
+    {$t('entry.credits')}
   </button>
 </div>
 {#if credits}
-  <Modal title="제작 정보" close={() => (credits = false)}>
+  <Modal title={$t('entry.credits')} close={() => (credits = false)}>
     <div class="space-y-3 text-sm leading-relaxed">
       <p>
         <strong>© 2026 aooen</strong><br />
-        이 프로젝트의 코드는 aooen이 제작했으며
-        <a href="./licenses/mit.txt" target="_blank" rel="noreferrer">MIT 라이선스</a>를 따릅니다.<br />
+        {$t('entry.code')}
+        <a href="./licenses/mit.txt" target="_blank" rel="noreferrer">{$t('entry.mit')}</a>{$t(
+          'entry.licenseEnd',
+        )}<br />
         <a
           class="inline-block max-w-full"
           href="https://github.com/aooen/secret-hitler"
@@ -78,28 +97,63 @@
           https://github.com/aooen/secret-hitler
         </a>
       </p>
-      <p>아래와 같은 외부 자료와 서드파티 종속성은 각자의 라이선스를 따릅니다.</p>
+      <p>{$t('entry.thirdParty')}</p>
       <p>
-        <strong>원작 게임 규칙과 그림</strong><br />
+        <strong>{$t('entry.original')}</strong><br />
         <a href="https://www.secrethitler.com/" target="_blank" rel="noreferrer">Secret Hitler</a> ·
         <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">
           CC BY-NC-SA 4.0
         </a><br />
         Mike Boxleiter, Tommy Maranges, Max Temkin &amp; Mac Schubert / Goat, Wolf, &amp; Cabbage LLC
       </p>
-      <p>한국어 프린트 플레이 번역 및 제작 · 백지훈</p>
-      <p>그림의 윤곽과 색을 다듬고 휴대폰에서 11~16인 확장과 실험적 밸런스 패치를 즐길 수 있도록 했습니다.</p>
+      <p>{$t('entry.translator')}</p>
+      <p>{$t('entry.adaptation')}</p>
       <p class="muted">
         <a href="./licenses/pretendard.txt" target="_blank" rel="noreferrer">Pretendard</a> (OFL 1.1) ·
         <a href="./licenses/lucide.txt" target="_blank" rel="noreferrer">Lucide</a> (ISC/MIT) ·
         <a href="./licenses/boxicons.txt" target="_blank" rel="noreferrer">Boxicons</a> (MIT)
       </p>
-      <p class="muted">원작자 및 출판사와 무관한 비공식·비상업적 팬 프로젝트입니다.</p>
+      <p class="muted">{$t('entry.unofficial')}</p>
     </div>
   </Modal>
 {/if}
 
 <style>
+  .language {
+    position: absolute;
+    right: calc(var(--edge) + 9px);
+    top: max(calc(var(--edge) + 9px), calc(env(safe-area-inset-top) + 9px));
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 2;
+    padding: 0 6px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .language select {
+    cursor: pointer;
+    height: 34px;
+    min-width: 60px;
+    color: var(--ink);
+    background: transparent;
+  }
+  @media (max-width: 420px) {
+    .language :global(svg) {
+      display: none;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 535px) {
+    .language {
+      top: auto;
+      right: auto;
+      left: calc(var(--edge) + 12px);
+      bottom: calc(var(--edge) + 10px);
+    }
+  }
   .poster {
     --edge: clamp(12px, 1.6vw, 28px);
     background: radial-gradient(ellipse at center, #fffbec 0%, #f9f2dc 62%, #eee1bf);

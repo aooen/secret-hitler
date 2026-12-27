@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import { onMount } from 'svelte'
   import { state as snapshot, covered, connect, editingName, notice } from './session'
   import Icon from './Icon.svelte'
@@ -24,7 +25,7 @@
 {#if $covered}
   <div class="cover">
     <Icon name="lucide:loader-circle" size={28} />
-    <span>테이블 확인 중</span>
+    <span>{$t('session.loading')}</span>
   </div>
 {/if}
 {#if $notice && !$covered}

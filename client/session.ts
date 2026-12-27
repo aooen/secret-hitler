@@ -1,3 +1,4 @@
+import { t, locale, applyLanguageHeader } from './i18n'
 import { get, writable } from 'svelte/store'
 import type { Snapshot, Action, RequestBody } from '../shared/types'
 
@@ -27,7 +28,7 @@ function update(snapshot: Snapshot, leave = false) {
   if (prev?.room && !snapshot.room && !leave) {
     const previousId = prev.room.id
     const stillOpen = snapshot.rooms.some((room) => room.id === previousId)
-    flash(stillOpen ? '대기실에서 나왔습니다.' : '방장이 방을 닫았습니다.')
+    flash(stillOpen ? get(t)('session.left') : get(t)('session.closed'))
   }
   if (
     prev?.room?.game &&
@@ -35,7 +36,7 @@ function update(snapshot: Snapshot, leave = false) {
     snapshot.room?.id === prev.room.id &&
     !snapshot.room.game
   ) {
-    flash('게임이 종료되어 대기실로 돌아왔습니다.')
+    flash(get(t)('session.returned'))
   }
   if (snapshot.room || prev?.me.id !== snapshot.me.id) editingName.set(false)
   lastSync = Date.now()
@@ -70,6 +71,7 @@ export async function refresh() {
       covered.set(true)
       return
     }
+    applyLanguageHeader(response.headers.get('Content-Language'))
     if (data) update(data)
     else lastSync = Date.now()
     covered.set(document.hidden)
@@ -116,14 +118,14 @@ export async function send(action: Action): Promise<boolean> {
       try {
         const response = await fetch('./api/action', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'Accept-Language': get(locale) },
           body: JSON.stringify(request),
           signal: ctl.signal,
         })
         if (response.status >= 500) throw Error()
         const result = await response.json()
         if (!response.ok) {
-          flash(result.error || '진행 상황이 바뀌었습니다.')
+          flash(result.error || get(t)('session.changed'))
           return false
         }
         synced = generation === wake && Date.now() - sent < 3500
@@ -137,7 +139,7 @@ export async function send(action: Action): Promise<boolean> {
         clearTimeout(timeout)
       }
     }
-    flash('테이블에서 선택 결과를 다시 확인해 주세요.')
+    flash(get(t)('session.check'))
     return false
   } finally {
     writing = false

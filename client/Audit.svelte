@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { GameView, Player } from '../shared/types'
+  import { t } from './i18n'
   import { busy, send } from './session'
   import { policies } from './labels'
   import Modal from './Modal.svelte'
 
   let { game, players, close }: { game: GameView; players: Player[]; close: () => void } = $props()
   const offices = ['president', 'chancellor'] as const
-  const titles = { president: '대통령', chancellor: '수상' }
   let audit = $derived(game.audit)
   let selected = $state<(typeof offices)[number] | null>(null)
   function name(id: string | null) {
@@ -15,18 +15,18 @@
 </script>
 
 {#if audit}
-  <Modal title="기밀 감사 보고서" {close}>
+  <Modal title={$t('audit.report')} {close}>
     <div class="audit">
       <div class="summary">
-        <span>나만 볼 수 있어요</span>
-        <b>감사 {audit.remaining}회 남음</b>
+        <span>{$t('audit.private')}</span>
+        <b>{$t('audit.remaining', { count: audit.remaining })}</b>
       </div>
       {#if audit.canAudit}
-        <p>R{game.round} · 누구의 폐기 카드를 확인할까요?</p>
+        <p>R{game.round} · {$t('audit.choose')}</p>
         <div class="choices">
           {#each offices as office}
             <button aria-pressed={selected === office} disabled={$busy} onclick={() => (selected = office)}>
-              <small>{titles[office]}</small>
+              <small>{$t('office.' + office)}</small>
               {name(game[office])}
             </button>
           {/each}
@@ -36,17 +36,22 @@
           disabled={$busy || !selected}
           onclick={() => selected && send({ type: 'audit', office: selected })}
         >
-          감사하기
+          {$t('audit.inspect')}
         </button>
       {/if}
       {#each [...audit.reports].reverse() as report (report.round)}
         <article>
-          <h3>R{report.round} · {name(report.target)} {titles[report.office]}</h3>
+          <h3>
+            R{report.round} · {$t('audit.officer', {
+              name: name(report.target),
+              office: $t('office.' + report.office),
+            })}
+          </h3>
           <dl>
-            <dt>폐기</dt>
-            <dd>{policies[report.discard]}</dd>
-            <dt>시행</dt>
-            <dd>{policies[report.enacted]}</dd>
+            <dt>{$t('audit.discarded')}</dt>
+            <dd>{$policies[report.discard]}</dd>
+            <dt>{$t('audit.enacted')}</dt>
+            <dd>{$policies[report.enacted]}</dd>
           </dl>
         </article>
       {/each}

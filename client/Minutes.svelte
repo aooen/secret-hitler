@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GameView, Player } from '../shared/types'
+  import { art, t } from './i18n'
   import { busy, send } from './session'
   import Icon from './Icon.svelte'
 
@@ -14,33 +15,33 @@
 </script>
 
 {#if count && !submitted}
-  <h2>의사록에 기록할 {count}장을 고르세요</h2>
-  <div class="choices" role="group" aria-label="정책 카드 구성">
+  <h2>{$t('minutes.choose', { count })}</h2>
+  <div class="choices" role="group" aria-label={$t('minutes.composition')}>
     {#each Array(count + 1) as _, liberal}
       <button
         disabled={$busy}
         aria-pressed={selected === liberal}
-        aria-label={'자유 정책 ' + liberal + '장, 파시스트 정책 ' + (count - liberal) + '장'}
+        aria-label={$t('minutes.cards', { liberal, fascist: count - liberal })}
         onclick={() => (selected = liberal)}
       >
         <span>
           {#each Array(count) as _, i}
-            <img src="./art/{i < liberal ? 'liberal' : 'fascist'}.png" alt="" />
+            <img src="{$art}{i < liberal ? 'liberal' : 'fascist'}.png" alt="" />
           {/each}
         </span>
-        자유 {liberal}장
+        {$t('minutes.liberal', { count: liberal })}
       </button>
     {/each}
   </div>
   <button class="primary" disabled={$busy || selected === null} onclick={submit}>
-    <Icon name="lucide:lock" size={17} />의사록 봉인
+    <Icon name="lucide:lock" size={17} />{$t('minutes.seal')}
   </button>
 {:else}
   <h2>
     <Icon name="lucide:lock" size={17} />
-    {submitted ? '의사록 봉인 완료' : '의사록 작성 중'} · {game.minutesSubmitted.length}/2
+    {submitted ? $t('minutes.sealed') : $t('minutes.pending')} · {game.minutesSubmitted.length}/2
   </h2>
-  <p>대통령과 수상이 모두 제출하면 동시에 공개돼요</p>
+  <p>{$t('minutes.hint')}</p>
 {/if}
 
 <style>

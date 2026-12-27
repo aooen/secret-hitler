@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art, t } from './i18n'
   import type { Player, RoomInfo } from '../shared/types'
   import Icon from './Icon.svelte'
   import PlayerName from './PlayerName.svelte'
@@ -27,28 +28,28 @@
 
 <div class="page">
   <header class="flex items-center justify-between gap-4">
-    <img src="./art/logo.png" alt="시크릿 히틀러" width="60" />
+    <img src="{$art}logo.png" alt={$t('rooms.title')} width="60" />
     <button
       class="player"
       onclick={() => editingName.set(true)}
       disabled={$busy}
-      aria-label="플레이어 이름 변경"
+      aria-label={$t('rooms.rename')}
     >
       <Icon name="boxicons:user-filled" size={17} />{me.name}<Icon name="lucide:pencil" size={15} />
     </button>
   </header>
   <div class="mb-4 flex items-center gap-2">
-    <h1 class="text-2xl font-black">방 목록</h1>
+    <h1 class="text-2xl font-black">{$t('rooms.list')}</h1>
     <b class="text-lg text-[var(--fas)]">{rooms.length}</b>
-    <button class="icon-btn ml-auto" class:refreshing onclick={reload} aria-label="새로고침">
+    <button class="icon-btn ml-auto" class:refreshing onclick={reload} aria-label={$t('rooms.refresh')}>
       <Icon name="lucide:refresh-cw" size={19} />
     </button>
   </div>
   {#if rooms.length === 0}
     <div class="empty flex flex-1 flex-col items-center justify-center gap-2 text-center">
       <div class="portrait"><img src="./art/liberal-person.png" alt="" width="92" /></div>
-      <h2 class="mt-3 text-xl font-extrabold">아직 방이 없어요</h2>
-      <p class="muted text-[15px]">새 방을 만들어 친구들을 맞이하세요.</p>
+      <h2 class="mt-3 text-xl font-extrabold">{$t('rooms.empty')}</h2>
+      <p class="muted text-[15px]">{$t('rooms.invite')}</p>
     </div>
   {:else}
     <div class="grow space-y-3 overflow-y-auto pb-3">
@@ -71,7 +72,7 @@
               </span>
             </span>
             {#if room.playing || room.count >= 16}<span class="muted text-xs">
-                {room.playing ? '게임 중' : '정원 마감'}
+                {room.playing ? $t('rooms.playing') : $t('rooms.full')}
               </span>{/if}
           </span>
           <Icon name="lucide:chevron-right" />
@@ -79,16 +80,20 @@
       {/each}
     </div>
   {/if}
-  <button class="primary mt-4 mb-1" onclick={showCreate}><Icon name="lucide:plus" />방 만들기</button>
+  <button class="primary mt-4 mb-1" onclick={showCreate}>
+    <Icon name="lucide:plus" />{$t('rooms.create')}
+  </button>
 </div>
 {#if creating}
-  <Modal title="방 만들기" close={() => (creating = false)}>
+  <Modal title={$t('rooms.create')} close={() => (creating = false)}>
     <form onsubmit={submit}>
       <div class="field">
-        <input bind:value={text} placeholder="방 이름을 입력하세요" maxlength={20} required />
+        <input bind:value={text} placeholder={$t('rooms.name')} maxlength={20} required />
         <span class="muted shrink-0 text-xs whitespace-nowrap tabular-nums">{[...text].length}/20</span>
       </div>
-      <button type="submit" class="primary mt-5" disabled={$busy || !text.trim()}>만들기</button>
+      <button type="submit" class="primary mt-5" disabled={$busy || !text.trim()}>
+        {$t('rooms.createConfirm')}
+      </button>
     </form>
   </Modal>
 {/if}

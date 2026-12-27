@@ -1,28 +1,22 @@
 <script lang="ts">
   import type { PolicyRecord } from '../shared/types'
+  import { t } from './i18n'
   let { minutes }: { minutes: NonNullable<PolicyRecord['minutes']> } = $props()
 </script>
 
 <div class="claims">
   {#each ['president', 'chancellor'] as const as office}
-    {@const president = office === 'president'}
-    {@const count = president ? 3 : 2}
+    {@const title = $t('office.' + office)}
+    {@const count = office === 'president' ? 3 : 2}
     {@const liberal = minutes[office]}
-    <div
-      aria-label={(president ? '대통령' : '수상') +
-        ' 진술 · 자유 ' +
-        liberal +
-        '장, 파시스트 ' +
-        (count - liberal) +
-        '장'}
-    >
-      {president ? '대통령' : '수상'}
+    <div aria-label={$t('minutes.claim', { office: title, liberal, fascist: count - liberal })}>
+      {title}
       {#each Array(count) as _, i}
         <i class:liberal={i < liberal} aria-hidden="true"></i>
       {/each}
     </div>
   {/each}
-  {#if minutes.conflict}<b>진술 모순</b>{/if}
+  {#if minutes.conflict}<b>{$t('minutes.conflict')}</b>{/if}
 </div>
 
 <style>

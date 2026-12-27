@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import { onDestroy, type Snippet } from 'svelte'
   import type { Player, RoomView } from '../shared/types'
   import { send, busy, covered } from './session'
@@ -20,7 +21,11 @@
   } = $props()
 
   let game = $derived(room.game)
-  const shortRoles = { liberal: '자유', fascist: '파시', hitler: '히틀' }
+  const shortRoles = $derived({
+    liberal: $t('seats.liberal'),
+    fascist: $t('seats.fascist'),
+    hitler: $t('seats.hitler'),
+  })
   // Only use the server's viewer-specific allies and published party results.
   let known = $derived.by(() => {
     // This temporary map is rebuilt in full by the derived expression.
@@ -160,7 +165,7 @@
     {@const vote = game?.votes[player.id]}
     {@const role = game?.phase === 'end' ? game.roles[player.id] : null}
     {@const badge = known.get(player.id)}
-    {@const title = role && (game?.auditor === player.id ? '감찰관' : roles[role])}
+    {@const title = role && (game?.auditor === player.id ? $t('seats.auditor') : $roles[role])}
     {@const held = drag?.from === i}
     {@const target = drag?.to === i && !held}
     <button
@@ -176,11 +181,11 @@
       aria-label={[
         player.name,
         player.isAI && 'AI',
-        self && '나',
-        host && '방장',
-        dead && '탈락',
-        title || (president ? '대통령' : chancellor ? '수상' : ''),
-        !role && vote && (vote === 'ja' ? '찬성' : '반대'),
+        self && $t('seats.self'),
+        host && $t('seats.host'),
+        dead && $t('seats.dead'),
+        title || (president ? $t('seats.president') : chancellor ? $t('seats.chancellor') : ''),
+        !role && vote && (vote === 'ja' ? $t('seats.yes') : $t('seats.no')),
       ]
         .filter(Boolean)
         .join(' · ')}
@@ -203,7 +208,7 @@
         {#if role}
           <span class="role {role}">{title}</span>
         {:else if vote}
-          <img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? '찬성' : '반대'} />
+          <img class="ballot" src="./art/{vote}.png" alt={vote === 'ja' ? $t('seats.yes') : $t('seats.no')} />
         {:else if dead}
           <Icon name="lucide:skull" size={17} />
         {:else}
@@ -216,7 +221,11 @@
       <span class="name">
         {#if !role && (president || chancellor)}
           <span class="sign" class:president>
-            {president ? '대' : '수'}<span>{president ? '통령' : '상'}</span>
+            <span class="short">
+              {president ? $t('seats.presidentShort') : $t('seats.chancellorShort')}
+            </span><span class="full">
+              {president ? $t('seats.presidentBadge') : $t('seats.chancellorBadge')}
+            </span>
           </span>
         {/if}
         <PlayerName {player} compact />
@@ -369,9 +378,15 @@
     font-weight: 850;
     white-space: nowrap;
   }
+  .sign .short {
+    display: none;
+  }
   @container (max-width:390px) {
-    .sign span {
+    .sign .full {
       display: none;
+    }
+    .sign .short {
+      display: inline;
     }
   }
   .president {

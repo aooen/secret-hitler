@@ -25,21 +25,23 @@ beforeEach(() => {
 })
 afterEach(() => store.close())
 
-async function rpc(method: string, params: object = {}) {
+async function rpc(method: string, params: object = {}, language = 'ko-KR') {
   const response = await app.request(endpoint, {
     method: 'POST',
-    headers,
+    headers: { ...headers, 'Accept-Language': language },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   })
   expect(response.status).toBe(200)
   expect(response.headers.get('cache-control')).toContain('no-store')
   expect(response.headers.get('set-cookie')).toBeNull()
+  expect(response.headers.get('vary')).toContain('Accept-Language')
+  expect(response.headers.get('content-language')).toBe(language.slice(0, 2))
   const packet = (await response.json()) as {
     result: {
       isError?: boolean
       structuredContent?: object
       content?: { text: string }[]
-      tools?: { name: string }[]
+      tools?: { name: string; description: string }[]
     }
   }
   return packet.result
@@ -58,6 +60,24 @@ async function reject(name: string, args: object) {
   expect(result.structuredContent).toBeUndefined()
 }
 const start = (name: string) => call<View & { token: string }>('start_session', { name })
+
+test('MCP localizes tool descriptions and errors per request without changing tool names', async () => {
+  const [en, ko] = await Promise.all(['en-US', 'ko-KR'].map((lang) => rpc('tools/list', {}, lang)))
+  expect(en.tools!.map((t) => t.name)).toEqual(ko.tools!.map((t) => t.name))
+  for (const tool of en.tools!) {
+    expect(tool.description).toMatch(/[a-z]/i)
+    expect(tool.description).not.toMatch(/[가-힣]|^mcp\./)
+  }
+  for (const tool of ko.tools!) expect(tool.description).toMatch(/[가-힣]/)
+
+  const { token } = await start('AI')
+  const command = { name: 'start_game', arguments: { token, revision: 'invalid' } }
+  const [english, korean] = await Promise.all(
+    ['en-US', 'ko-KR'].map((lang) => rpc('tools/call', command, lang)),
+  )
+  expect(english.content![0].text).toContain('Use the revision')
+  expect(korean.content![0].text).toContain('revision을 사용')
+})
 
 test('MCP is opt-in, scoped to BASE_PATH and authenticated on every request', async () => {
   expect(mcpConfig({}).enabled).toBe(false)

@@ -31,6 +31,7 @@ try {
     return reply.structuredContent as Record<string, unknown>
   }
   const context = await browser.newContext({
+    locale: 'ko-KR',
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
@@ -100,6 +101,16 @@ try {
 
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   assert.equal(page.url(), url + '/')
+  const language = page.locator('.language select')
+  assert.equal(await language.inputValue(), 'ko')
+  await language.selectOption('en')
+  await button('Enter lobby').waitFor()
+  assert.equal(await page.locator('h1 img').getAttribute('src'), './art/en/logo.png')
+  await page.reload()
+  await button('Enter lobby').waitFor()
+  assert.equal(await language.inputValue(), 'en')
+  await language.selectOption('ko')
+  assert.equal(await page.locator('h1 img').getAttribute('src'), './art/logo.png')
   await page.locator('#name').fill('처음')
   await tap('로비 입장')
   await button('플레이어 이름 변경').waitFor()
@@ -142,7 +153,7 @@ try {
   await seats.first().waitFor()
   const settings = (await get(context.request)).room!.modes
   assert(settings.secretHitler && settings.publicLiberal && settings.sealedMinutes && !settings.secretBallot)
-  const guest = await browser.newPage({ serviceWorkers: 'block' })
+  const guest = await browser.newPage({ locale: 'ko-KR', serviceWorkers: 'block' })
   await guest.route('**/*', (route) =>
     new URL(route.request().url()).origin === server.url.origin ? route.continue() : route.abort(),
   )

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import type { GameView, Player } from '../shared/types'
   import { initialDeck } from '../shared/rules'
+  import { art, t } from './i18n'
   import { parties, policies } from './labels'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
@@ -33,25 +34,25 @@
 </script>
 
 {#if panel === 'history'}
-  <Modal title="정책 시행 기록" {close}>
+  <Modal title={$t('board.history')} {close}>
     <div class="history" bind:this={history}>
       {#if records.length}
         <table>
           <thead>
-            <tr><th>회차</th><th>정책</th><th>대통령</th><th>수상</th></tr>
+            <tr>
+              <th>{$t('policyDetails.round')}</th>
+              <th>{$t('policyDetails.policy')}</th>
+              <th>{$t('policyDetails.president')}</th>
+              <th>{$t('policyDetails.chancellor')}</th>
+            </tr>
           </thead>
           <tbody>
             {#each records as record (record.round)}
               <tr class:selected={focusSlot === record.party + record.slot}>
                 <td>R{record.round}</td>
-                <td>
-                  <span class={record.party}>
-                    {record.party === 'liberal' ? '자유' : '파시스트'}
-                    {record.slot}
-                  </span>
-                </td>
+                <td><span class={record.party}>{$t('board.' + record.party)} {record.slot}</span></td>
                 {#if record.chaos}
-                  <td colspan="2" class="muted">혼란으로 자동 시행</td>
+                  <td colspan="2" class="muted">{$t('policyDetails.chaos')}</td>
                 {:else}
                   <td>{name(record.president)}</td>
                   <td>{name(record.chancellor)}</td>
@@ -69,11 +70,18 @@
                 <tr class:selected={focusSlot === record.party + record.slot}>
                   <td colspan="4" class="extra">
                     <b>
-                      국정조사 · {result.liberal === null
-                        ? '인원 미달'
-                        : '자유 ' + result.liberal + '장 / 파시스트 ' + (3 - result.liberal) + '장'}
+                      {result.liberal === null
+                        ? $t('policyDetails.inquiryFailed')
+                        : $t('policyDetails.inquiryResult', {
+                            liberal: result.liberal,
+                            fascist: 3 - result.liberal,
+                          })}
                     </b>
-                    <div>요구자 {result.requesters.map(name).join(', ') || '없음'}</div>
+                    <div>
+                      {$t('policyDetails.requesters', {
+                        names: result.requesters.map(name).join(', ') || $t('policyDetails.none'),
+                      })}
+                    </div>
                   </td>
                 </tr>
               {/if}
@@ -82,43 +90,43 @@
         </table>
       {/if}
       {#if !enacted}
-        <p class="empty">아직 시행된 정책이 없어요.</p>
+        <p class="empty">{$t('policyDetails.empty')}</p>
       {:else if records.length < enacted}
-        <p class="empty">
-          이전 버전에서 시행한 정책 {enacted - records.length}개의 정부 기록은 남아 있지 않아요.
-        </p>
+        <p class="empty">{$t('policyDetails.missingRecords', { count: enacted - records.length })}</p>
       {/if}
     </div>
     {#if game.phase !== 'end'}
       <p class="note">
         <Icon name="lucide:chess-king" size={18} />
-        {game.policies.fascist >= 3
-          ? '히틀러가 수상으로 당선되면 파시스트 승리'
-          : '파시스트 정책 3개부터 히틀러 당선 시 승리'}
+        {game.policies.fascist >= 3 ? $t('policyDetails.hitlerWins') : $t('policyDetails.hitlerThreshold')}
       </p>
     {/if}
   </Modal>
 {:else}
-  <Modal title="정책 카드 더미" {close}>
+  <Modal title={$t('board.deck')} {close}>
     <div class="piles">
-      <div>정책 더미<strong>{game.draw}장</strong></div>
-      <div>폐기 더미<strong>{game.discard}장</strong></div>
+      <div>
+        {$t('policyDetails.drawPile')}<strong>{$t('policyDetails.cards', { count: game.draw })}</strong>
+      </div>
+      <div>
+        {$t('policyDetails.discardPile')}<strong>{$t('policyDetails.cards', { count: game.discard })}</strong>
+      </div>
     </div>
     <div class="counts">
-      <span>입법 중 {pending}장</span>
-      <span>시행 완료 {enacted}장</span>
-      <span>다시 섞기 {game.shuffles}회</span>
+      <span>{$t('policyDetails.pending', { count: pending })}</span>
+      <span>{$t('policyDetails.enacted', { count: enacted })}</span>
+      <span>{$t('policyDetails.shuffles', { count: game.shuffles })}</span>
     </div>
-    <h3>아직 시행되지 않은 정책</h3>
+    <h3>{$t('policyDetails.remaining')}</h3>
     {#each parties as party}
       <div class="remaining">
-        <img src="./art/{party}.png" alt="" width="29" />
-        {policies[party]}
-        <strong>{initialDeck[party] - game.policies[party]}장</strong>
-        <span class="muted">/ {initialDeck[party]}장</span>
+        <img src="{$art}{party}.png" alt="" width="29" />
+        {$policies[party]}
+        <strong>{$t('policyDetails.cards', { count: initialDeck[party] - game.policies[party] })}</strong>
+        <span class="muted">/ {$t('policyDetails.cards', { count: initialDeck[party] })}</span>
       </div>
     {/each}
-    <p class="muted mt-2 text-xs">정책 더미와 폐기 더미, 입법 중인 카드를 합한 수예요.</p>
+    <p class="muted mt-2 text-xs">{$t('policyDetails.remainingHint')}</p>
   </Modal>
 {/if}
 
@@ -140,14 +148,14 @@
     top: 0;
     color: var(--muted);
     background: var(--paper);
-    font-size: 13px;
+    font-size: clamp(11px, 3.4vw, 13px);
     padding-bottom: 8px;
   }
   th:first-child {
-    width: 13%;
+    width: 15%;
   }
   th:nth-child(2) {
-    width: 30%;
+    width: 27%;
   }
   td {
     padding: 10px 2px;

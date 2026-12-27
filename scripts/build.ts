@@ -1,3 +1,4 @@
+import { locales } from '../shared/i18n'
 import { compile } from 'svelte/compiler'
 import { cp, mkdir, rm } from 'node:fs/promises'
 import { $ } from 'bun'
@@ -29,7 +30,12 @@ const result = await Bun.build({
   target: 'browser',
   env: 'PUBLIC_*',
   conditions: ['svelte', 'browser'],
-  define: { 'process.env.NODE_ENV': '"production"', ICON_SVG: JSON.stringify(icons) },
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'process.env.PUBLIC_DEFAULT_LOCALE': JSON.stringify(process.env.PUBLIC_DEFAULT_LOCALE || 'en'),
+    ICON_SVG: JSON.stringify(icons),
+    LOCALE_CATALOGS: JSON.stringify(locales),
+  },
   minify: true,
   plugins: [
     {

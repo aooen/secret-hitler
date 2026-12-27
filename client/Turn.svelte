@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art, t } from './i18n'
   import { needsConfirmation } from '../shared/rules'
   import type { GameView, RoomView, Player } from '../shared/types'
   import { policies, powers, symbols } from './labels'
@@ -28,13 +29,12 @@
   let dead = $derived(g.dead.includes(me.id))
   let request = $state<number | null>(null)
   let failed = $derived(!g.enacted && g.phase === 'discuss')
-  let power = $derived(g.power && powers[g.power])
   let published = $derived(g.modes.publicLiberal && g.investigation)
   let minutes = $derived(g.enacted && g.policyHistory.at(-1)?.minutes)
   function who(id: string | null) {
     return room.players.find((p) => p.id === id)?.name ?? ''
   }
-  const powerPrompt = { investigate: '조사할 사람', execute: '처형할 사람', special: '다음 대통령', peek: '' }
+
   function choose(index: number, confirmed = false) {
     if (!confirmed && needsConfirmation(g.role!, g.hand, index)) {
       request = index
@@ -51,12 +51,16 @@
       <button
         disabled={!interactive || $busy}
         onclick={() => choose(index)}
-        aria-label={policies[card] +
-          ' ' +
-          (index + 1) +
-          (g.phase === 'president' ? ' 폐기' : g.phase === 'chancellor' ? ' 채택' : '')}
+        aria-label={$t(
+          g.phase === 'president'
+            ? 'turn.discardCard'
+            : g.phase === 'chancellor'
+              ? 'turn.enactCard'
+              : 'turn.peekCard',
+          { policy: $policies[card], index: index + 1 },
+        )}
       >
-        <img src="./art/{card}.png" alt={policies[card]} />
+        <img src="{$art}{card}.png" alt={$policies[card]} />
       </button>
     {/each}
   </div>
@@ -68,7 +72,7 @@
   {#if g.power}
     <div class="event">
       <Icon name={symbols[g.power]} size={17} />
-      파시스트 정책 {g.policies.fascist} · {power}
+      {$t('turn.power', { count: g.policies.fascist, power: $powers[g.power] })}
     </div>
   {/if}
 {/snippet}
@@ -76,99 +80,104 @@
 <section class="turn" class:warn={failed || g.chaos} aria-live="polite">
   {#if minutes}<MinutesSummary {minutes} />{/if}
   {#if g.phase === 'reveal' || g.phase === 'countdown'}
-    {@render heading('lucide:mail', '비밀 역할을 확인하고 있어요')}
+    {@render heading('lucide:mail', $t('turn.viewingRoles'))}
   {:else if g.phase === 'first' || g.phase === 'nominate' || g.phase === 'power'}
     {#if g.phase === 'nominate' && g.round === 1 && g.firstPresident?.method === 'random'}
       <div class="event drawn">
-        <Icon name="lucide:dices" size={17} />랜덤 추첨 · {who(g.firstPresident.id)} 대통령
+        <Icon name="lucide:dices" size={17} />{$t('turn.draw', { name: who(g.firstPresident.id) })}
       </div>
     {/if}
     {#if g.phase === 'power'}{@render powerHeading()}{/if}
     {#if g.phase === 'power' && g.countersign?.refused}
-      <p class="red">
-        수상이 서명을 거부했습니다. {president ? '다른 대상을 고르세요.' : '대통령이 다시 지목합니다.'}
-      </p>
+      <p class="red">{president ? $t('turn.refusedPresident') : $t('turn.refused')}</p>
     {/if}
     {#if selecting && g.phase === 'first'}
-      <p>첫 대통령을 직접 지목하려면 테이블에서 이름을 누르세요</p>
+      <p>{$t('turn.chooseFirst')}</p>
       <button class="veto" disabled={$busy} onclick={() => send({ type: 'randomFirst' })}>
-        <Icon name="lucide:dices" size={21} />첫 대통령 랜덤 뽑기
+        <Icon name="lucide:dices" size={21} />{$t('turn.randomFirst')}
       </button>
     {:else if selecting}
       <button class="choose" onclick={list}>
-        {#if g.phase === 'nominate'}수상 후보를 선택하세요
-        {:else if g.power}{powerPrompt[g.power]}을 선택하세요{/if}
+        {#if g.phase === 'nominate'}{$t('turn.chooseChancellor')}
+        {:else if g.power === 'investigate'}{$t('turn.chooseInvestigate')}
+        {:else if g.power === 'execute'}{$t('turn.chooseExecute')}
+        {:else if g.power === 'special'}{$t('turn.chooseSpecial')}{/if}
         <Icon name="lucide:chevron-right" size={18} />
       </button>
       {#if g.modes.publicLiberal && g.power === 'investigate'}
-        <p class="red">조사 결과가 모든 참가자에게 공개됩니다</p>
+        <p class="red">{$t('turn.publicInvestigation')}</p>
       {:else}
-        <p>테이블에서 이름을 누르세요</p>
+        <p>{$t('turn.tap')}</p>
       {/if}
     {:else}
       {@render heading(
         'lucide:hourglass',
         g.phase === 'first'
-          ? '방장이 첫 대통령을 정하고 있어요'
+          ? $t('turn.waitingFirst')
           : g.phase === 'nominate'
-            ? who(g.president) + ' 대통령이 수상 후보를 고르고 있어요'
-            : who(g.president) + ' 대통령이 대상을 고르고 있어요',
+            ? $t('turn.waitingNomination', { name: who(g.president) })
+            : $t('turn.waitingTarget', { name: who(g.president) }),
       )}
     {/if}
   {:else if g.phase === 'vote'}
     <h2>
       <Icon name="lucide:vote" />
-      {g.mine ? '투표 완료' : g.modes.secretBallot ? '비밀 신임 투표' : '정부 신임 투표'}
+      {g.mine ? $t('turn.voted') : g.modes.secretBallot ? $t('turn.secretBallot') : $t('turn.ballot')}
       <small>{g.voteCount} / {room.count - g.dead.length}</small>
     </h2>
     {#if !g.mine && !dead}
       <Ballots />
     {:else}
-      <p>{dead ? '투표를 지켜보고 있어요' : '모두 투표하면 결과가 공개돼요'}</p>
+      <p>{dead ? $t('turn.spectating') : $t('turn.waitingVotes')}</p>
     {/if}
   {:else if g.phase === 'president' || g.phase === 'chancellor'}
-    {#if g.veto === 'denied'}<div class="event">대통령이 거부권을 거절했습니다</div>{/if}
+    {#if g.veto === 'denied'}<div class="event">{$t('turn.vetoDenied')}</div>{/if}
     {#if g.hand.length}
       {@render heading(
         'lucide:scroll-text',
-        g.phase === 'president' ? '버릴 정책 1장을 고르세요' : '채택할 정책 1장을 고르세요',
+        g.phase === 'president' ? $t('turn.chooseDiscard') : $t('turn.chooseEnact'),
       )}
       {@render hand(true)}
       {#if g.veto === 'available' && chancellor}
         <button disabled={$busy} class="veto" onclick={() => send({ type: 'veto' })}>
-          <Icon name="boxicons:stamp" />정책 폐기
+          <Icon name="boxicons:stamp" />{$t('turn.requestVeto')}
         </button>
       {/if}
     {:else}
       {@render heading(
         'lucide:landmark',
         g.phase === 'president'
-          ? who(g.president) + ' 대통령이 정책을 검토하고 있어요'
-          : who(g.chancellor) + ' 수상이 정책을 선택하고 있어요',
+          ? $t('turn.waitingDiscard', { name: who(g.president) })
+          : $t('turn.waitingEnact', { name: who(g.chancellor) }),
       )}
-      {#if g.tally}<p>정부 성립 · 찬성 {g.tally.ja}표 · 반대 {g.tally.nein}표</p>{/if}
+      {#if g.tally}<p>{$t('turn.tally', { yes: g.tally.ja, no: g.tally.nein })}</p>{/if}
     {/if}
   {:else if g.phase === 'veto'}
-    {@render heading('boxicons:stamp', who(g.chancellor) + ' 수상이 안건을 거부했습니다')}
+    {@render heading('boxicons:stamp', $t('turn.vetoRequested', { name: who(g.chancellor) }))}
     {#if president}
-      <p>두 정책을 모두 폐기할까요?</p>
+      <p>{$t('turn.confirmVeto')}</p>
       <div class="actions">
         <button class="secondary" disabled={$busy} onclick={() => send({ type: 'resolve', accept: false })}>
-          거절
+          {$t('turn.reject')}
         </button>
         <button class="veto" disabled={$busy} onclick={() => send({ type: 'resolve', accept: true })}>
-          받아들이기
+          {$t('turn.accept')}
         </button>
       </div>
-    {:else}<p>{who(g.president)} 대통령이 거부권을 검토하고 있어요</p>{/if}
+    {:else}<p>{$t('turn.waitingVeto', { name: who(g.president) })}</p>{/if}
   {:else if g.phase === 'minutes'}
     <Minutes game={g} {me} />
   {:else if g.phase === 'countersign' && g.countersign}
     {@render powerHeading()}
     {#if chancellor}
-      <h2>{who(g.countersign.proposed)} · {power} 명령에 서명할까요?</h2>
+      <h2>
+        {$t('turn.signQuestion', {
+          name: who(g.countersign.proposed),
+          power: g.power ? $powers[g.power] : '',
+        })}
+      </h2>
       {#if g.power === 'investigate' && g.modes.publicLiberal}
-        <p class="red">서명하면 조사 결과가 모두에게 공개됩니다</p>
+        <p class="red">{$t('turn.signWarning')}</p>
       {/if}
       <div class="actions">
         {#if !g.countersign.refused}
@@ -177,67 +186,74 @@
             disabled={$busy}
             onclick={() => send({ type: 'countersign', approve: false })}
           >
-            서명 거부
+            {$t('turn.refuseSign')}
           </button>
         {/if}
         <button class="primary" disabled={$busy} onclick={() => send({ type: 'countersign', approve: true })}>
-          서명 승인
+          {$t('turn.sign')}
         </button>
       </div>
     {:else}
-      {@render heading('lucide:hourglass', who(g.chancellor) + ' 수상의 서명을 기다리고 있어요')}
-      {#if president}<p>명령 대상 · {who(g.countersign.proposed)}</p>{/if}
+      {@render heading('lucide:hourglass', $t('turn.waitingSignature', { name: who(g.chancellor) }))}
+      {#if president}<p>{$t('turn.target', { name: who(g.countersign.proposed) })}</p>{/if}
     {/if}
   {:else if g.phase === 'inspect'}
     {@render powerHeading()}
     {#if published}
-      <h2>공개 조사 · {who(g.target)} 님은 {published === 'liberal' ? '자유당' : '파시스트'} 소속</h2>
+      <h2>
+        {published === 'liberal'
+          ? $t('turn.publicLiberal', { name: who(g.target) })
+          : $t('turn.publicFascist', { name: who(g.target) })}
+      </h2>
       {#if president}<button class="primary" disabled={$busy} onclick={() => send({ type: 'ack' })}>
-          확인
+          {$t('turn.ack')}
         </button>{/if}
     {:else if president}
       {#if g.investigation}
-        <h2>{who(g.target)} · {g.investigation === 'liberal' ? '자유당' : '파시스트'} 소속</h2>
+        <h2>
+          {g.investigation === 'liberal'
+            ? $t('turn.liberal', { name: who(g.target) })
+            : $t('turn.fascist', { name: who(g.target) })}
+        </h2>
       {:else}
         {@render hand(false)}
       {/if}
-      <button class="primary" disabled={$busy} onclick={() => send({ type: 'ack' })}>확인</button>
+      <button class="primary" disabled={$busy} onclick={() => send({ type: 'ack' })}>{$t('turn.ack')}</button>
     {:else}
       <h2>
-        {who(g.president)} 대통령이 {g.target ? who(g.target) + ' 님의 소속을' : '다음 정책 3장을'} 확인하고 있어요
+        {g.target
+          ? $t('turn.waitingInvestigation', { president: who(g.president), target: who(g.target) })
+          : $t('turn.waitingPeek', { name: who(g.president) })}
       </h2>
     {/if}
   {:else if g.phase === 'discuss'}
     {#if failed || g.chaos}
       {@render heading(
         'lucide:circle-alert',
-        g.chaos
-          ? '정부 구성 3회 실패'
-          : g.veto === 'accepted'
-            ? '대통령이 정책 폐기를 수락했습니다'
-            : '정부 구성 실패',
+        g.chaos ? $t('turn.chaos') : g.veto === 'accepted' ? $t('turn.vetoAccepted') : $t('turn.failed'),
       )}
-      {#if g.chaos && g.enacted}<p>정책 더미 맨 위의 <b>{policies[g.enacted]}</b>을 시행했습니다.</p>
+      {#if g.chaos && g.enacted}<p>{$t('turn.automatic', { policy: $policies[g.enacted] })}</p>
       {:else}<p>
-          앞으로 <b>{3 - g.tracker}번</b> 더 정부 구성이 실패할 경우<br />정책 더미 위에 있는 카드를 뽑아
-          시행합니다.
+          {3 - g.tracker === 1 ? $t('turn.oneFailure') : $t('turn.moreFailures', { count: 3 - g.tracker })}
         </p>{/if}
     {:else if g.enacted}
       <h2 class:red={g.enacted === 'fascist'} class:green={g.enacted === 'liberal'}>
         <Icon name="boxicons:check-circle-filled" size={21} />
-        {policies[g.enacted]} 시행 · 토론
+        {$t('turn.discuss', { policy: $policies[g.enacted] })}
       </h2>
       {#if g.power}
         <p>
           {g.power === 'execute'
-            ? who(g.target) + ' 처형'
+            ? $t('turn.executed', { name: who(g.target) })
             : g.power === 'special'
-              ? who(g.target) + ' 특별 대통령 지명'
+              ? $t('turn.special', { name: who(g.target) })
               : published
-                ? who(g.target) + ' · ' + (published === 'liberal' ? '자유당' : '파시스트') + ' 소속 공개'
+                ? published === 'liberal'
+                  ? $t('turn.revealedLiberal', { name: who(g.target) })
+                  : $t('turn.revealedFascist', { name: who(g.target) })
                 : g.power === 'investigate'
-                  ? who(g.target) + ' 충성심 조사 완료'
-                  : '정책 미리보기 완료'}
+                  ? $t('turn.investigated', { name: who(g.target) })
+                  : $t('turn.peeked')}
         </p>
       {/if}
     {/if}
@@ -246,21 +262,22 @@
     {/if}
     {#if host && !g.inquiry}
       <button class="primary" disabled={$busy} onclick={() => send({ type: 'next' })}>
-        다음 <Icon name="lucide:arrow-right" />
+        {$t('turn.next')}
+        <Icon name="lucide:arrow-right" />
       </button>
     {/if}
   {/if}
 </section>
 {#if request !== null}
-  <Modal title="정책 선택 확인" close={() => (request = null)}>
+  <Modal title={$t('turn.confirm')} close={() => (request = null)}>
     <p class="mb-5 text-[17px] font-semibold">
-      {#if g.phase === 'president'}유일한 {policies[g.hand[request]]}을 버릴까요?
-      {:else}{policies[g.hand[request]]}을 채택할까요?{/if}
+      {#if g.phase === 'president'}{$t('turn.confirmDiscard', { policy: $policies[g.hand[request]] })}
+      {:else}{$t('turn.confirmEnact', { policy: $policies[g.hand[request]] })}{/if}
     </p>
     <div class="actions">
-      <button class="secondary" onclick={() => (request = null)}>다시 선택</button>
+      <button class="secondary" onclick={() => (request = null)}>{$t('turn.chooseAgain')}</button>
       <button class="primary" onclick={() => choose(request!, true)}>
-        {g.phase === 'president' ? '버리기' : '채택하기'}
+        {g.phase === 'president' ? $t('turn.discard') : $t('turn.enact')}
       </button>
     </div>
   </Modal>
@@ -360,10 +377,6 @@
   .warn h2,
   .warn p {
     color: var(--paper);
-  }
-  .warn p b {
-    color: #ffdf94;
-    font-weight: 900;
   }
   .warn .primary {
     min-height: 40px;

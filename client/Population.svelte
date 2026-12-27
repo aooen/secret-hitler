@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import { distribution } from '../shared/rules'
   import Icon from './Icon.svelte'
   let { n }: { n: number } = $props()
@@ -13,12 +14,17 @@
         <span style:opacity={i < n ? 1 : 0.26}><Icon name="boxicons:user-filled" size={17} /></span>
       {/each}
     </div>
-    <p>{5 - n}명이 더 필요해요</p>
+    <p>{$t('population.needed', { count: 5 - n })}</p>
   {:else}
-    <div class="group civil" aria-label={'자유당원 ' + count.liberal + '명'}>
+    <div class="group civil" aria-label={$t('population.liberals', { count: count.liberal })}>
       {#each Array(count.liberal) as _}<Icon name="boxicons:user-filled" size={16} />{/each}
     </div>
-    <div class="group party" aria-label={'히틀러 1명과 파시스트 ' + count.fascist + '명'}>
+    <div
+      class="group party"
+      aria-label={count.fascist === 1
+        ? $t('population.fascist')
+        : $t('population.fascists', { count: count.fascist })}
+    >
       <Icon name="lucide:chess-king" size={18} />
       {#each Array(count.fascist) as _}<Icon name="boxicons:user-filled" size={16} />{/each}
     </div>

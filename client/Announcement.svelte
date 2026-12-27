@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import type { GameView, Player } from '../shared/types'
   import { powers, symbols, policies } from './labels'
   import Icon from './Icon.svelte'
@@ -8,43 +9,46 @@
   let message = $state<ReturnType<typeof describe>>()
   let timeout: ReturnType<typeof setTimeout>
   function describe(g: GameView) {
-    const name = (id: string | null) => players.find((p) => p.id === id)?.name
+    const name = (id: string | null) => players.find((p) => p.id === id)?.name ?? ''
     if (g.round === 1 && g.phase === 'nominate' && g.firstPresident?.method === 'random')
       return {
-        title: '첫 대통령 랜덤 추첨',
-        sub: name(g.firstPresident.id) + ' 님이 뽑혔습니다',
+        title: $t('announcement.draw'),
+        sub: $t('announcement.selected', { name: name(g.firstPresident.id) }),
         icon: 'lucide:dices',
         style: 'drawn',
       }
-    const votes = g.tally ? '찬성 ' + g.tally.ja + '표  ·  반대 ' + g.tally.nein + '표' : ''
+    const votes = g.tally ? $t('announcement.votes', { yes: g.tally.ja, no: g.tally.nein }) : ''
     if (g.phase === 'president')
-      return { title: '정부 성립', sub: votes, icon: 'lucide:landmark', style: 'elected' }
+      return { title: $t('announcement.elected'), sub: votes, icon: 'lucide:landmark', style: 'elected' }
     if (g.phase === 'veto')
       return {
-        title: '정책 폐기 요청',
-        sub: name(g.chancellor) + ' 수상의 거부권 행사',
+        title: $t('announcement.veto'),
+        sub: $t('announcement.chancellorVeto', { name: name(g.chancellor) }),
         icon: 'boxicons:stamp',
         style: 'vetoed',
       }
     if (g.modes.publicLiberal && g.investigation) {
       return {
-        title: name(g.target) + ' · ' + (g.investigation === 'liberal' ? '자유당' : '파시스트') + ' 소속',
-        sub: '퍼블릭 리버럴 모드 · 조사 결과 공개',
+        title:
+          g.investigation === 'liberal'
+            ? $t('announcement.liberal', { name: name(g.target) })
+            : $t('announcement.fascist', { name: name(g.target) }),
+        sub: $t('announcement.public'),
         icon: symbols.investigate,
         style: g.investigation,
       }
     }
     if (g.phase === 'power' && g.countersign?.refused)
       return {
-        title: '수상 서명 거부',
-        sub: '대통령이 대상을 다시 지목합니다',
+        title: $t('announcement.refused'),
+        sub: $t('announcement.retarget'),
         icon: 'boxicons:stamp',
         style: 'vetoed',
       }
     if (g.phase === 'power' || (g.phase === 'inspect' && g.power === 'peek')) {
       return {
-        title: powers[g.power!],
-        sub: '파시스트 정책 ' + g.policies.fascist + ' · ' + name(g.president) + ' 대통령',
+        title: $powers[g.power!],
+        sub: $t('announcement.power', { count: g.policies.fascist, name: name(g.president) }),
         icon: symbols[g.power!],
         style: 'dangerous',
       }
@@ -52,29 +56,29 @@
     if (g.phase !== 'discuss') return
     if (g.chaos)
       return {
-        title: '혼란 발생',
-        sub: policies[g.enacted!] + ' 자동 시행',
+        title: $t('announcement.chaos'),
+        sub: $t('announcement.automatic', { policy: $policies[g.enacted!] }),
         icon: 'lucide:circle-alert',
         style: 'dangerous',
       }
     if (!g.enacted)
       return {
-        title: g.veto === 'accepted' ? '정책 폐기' : '정부 구성 실패',
-        sub: g.veto === 'accepted' ? '거부권 승인 · 선거 마커 +1' : votes,
+        title: g.veto === 'accepted' ? $t('announcement.vetoed') : $t('announcement.failed'),
+        sub: g.veto === 'accepted' ? $t('announcement.accepted') : votes,
         icon: 'lucide:circle-alert',
         style: 'dangerous',
       }
     if (g.power === 'execute')
       return {
-        title: '처형',
-        sub: name(g.target) + ' 님이 탈락했습니다',
+        title: $t('announcement.execute'),
+        sub: $t('announcement.eliminated', { name: name(g.target) }),
         icon: 'lucide:skull',
         style: 'dangerous',
       }
     if (!g.power)
       return {
-        title: policies[g.enacted] + ' 시행',
-        sub: '제' + g.round + '라운드 · 토론 시작',
+        title: $t('announcement.enacted', { policy: $policies[g.enacted] }),
+        sub: $t('announcement.discuss', { round: g.round }),
         icon: 'lucide:scroll-text',
         style: g.enacted,
       }

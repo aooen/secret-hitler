@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import type { RoomView, Player, GameView } from '../shared/types'
   import { busy, clockOffset, send, covered } from './session'
   import { roles } from './labels'
@@ -34,14 +35,14 @@
   let key = $derived(g ? g.id + ':' + g.step : 'lobby')
   let prompt = $derived(
     g?.phase === 'first'
-      ? '첫 대통령'
+      ? $t('table.first')
       : g?.phase === 'nominate'
-        ? '수상 후보'
+        ? $t('table.nominee')
         : g?.power === 'execute'
-          ? '처형 대상'
+          ? $t('table.execution')
           : g?.power === 'investigate'
-            ? '조사 대상'
-            : '특별 선거 대통령',
+            ? $t('table.investigation')
+            : $t('table.special'),
   )
 
   $effect(() => {
@@ -95,26 +96,26 @@
 <div class="page table-page">
   <header>
     {#if g}
-      <button class="header-info" onclick={() => (modal = 'list')} aria-label="참가자 목록">
+      <button class="header-info" onclick={() => (modal = 'list')} aria-label={$t('table.roster')}>
         <span class="round">R{g.round}</span>
         <span class="truncate">{room.name}</span>
         <span class="count"><Icon name="lucide:users-round" size={15} />{room.count - g.dead.length}</span>
       </button>
       {#if g.phase === 'end'}
         <button class="envelope" onclick={() => (modal = 'list')}>
-          <Icon name="lucide:users-round" size={18} />역할 공개
+          <Icon name="lucide:users-round" size={18} />{$t('table.reveal')}
         </button>
       {:else}
         <button class="envelope" onclick={() => (openRole = true)} disabled={!g.role}>
-          <Icon name="lucide:mail" size={20} />내 역할
+          <Icon name="lucide:mail" size={20} />{$t('table.myRole')}
         </button>
       {/if}
     {:else}
-      <button class="header-info" onclick={() => (modal = 'list')} aria-label="참가자 목록">
+      <button class="header-info" onclick={() => (modal = 'list')} aria-label={$t('table.roster')}>
         <Icon name="lucide:users-round" size={22} /><span class="truncate">{room.name}</span>
         <Icon name="lucide:chevron-right" size={17} />
       </button>
-      <button class="icon-btn" onclick={() => (modal = 'leave')} aria-label="방 나가기">
+      <button class="icon-btn" onclick={() => (modal = 'leave')} aria-label={$t('table.leaveRoom')}>
         <Icon name="lucide:log-out" />
       </button>
     {/if}
@@ -127,7 +128,7 @@
       <div class="lobby-center">
         <Population n={room.count} />
         <button class="modes" class:enabled={activeModes.length > 0} onclick={() => (modal = 'modes')}>
-          <Icon name="lucide:flask-conical" size={15} />실험적 밸런스 패치
+          <Icon name="lucide:flask-conical" size={15} />{$t('table.modes')}
           {#if activeModes.length}<b>{activeModes.length}</b>{/if}
         </button>
       </div>
@@ -144,12 +145,12 @@
   {:else}
     <div class="lobby-footer">
       {#if host}
-        <p><Icon name="lucide:pointer" size={17} />자리를 길게 눌러 끌면 위치가 바뀌어요</p>
+        <p><Icon name="lucide:pointer" size={17} />{$t('table.reorder')}</p>
         <button class="primary" disabled={$busy || room.count < 5} onclick={() => (modal = 'start')}>
-          <Icon name="lucide:play" size={18} />게임 시작
+          <Icon name="lucide:play" size={18} />{$t('table.start')}
         </button>
       {:else}
-        <p><Icon name="lucide:hourglass" size={18} />방장의 게임 시작을 기다리고 있어요</p>
+        <p><Icon name="lucide:hourglass" size={18} />{$t('table.waitForHost')}</p>
       {/if}
     </div>
   {/if}
@@ -157,7 +158,7 @@
 
 {#if g?.phase === 'countdown'}
   <div class="countdown" aria-live="assertive">
-    <p>잠시 후 비밀 역할이 공개됩니다</p>
+    <p>{$t('table.countdown')}</p>
     {#key seconds}<strong>{seconds}</strong>{/key}
   </div>
 {:else if g?.role && openRole && g.phase !== 'end'}
@@ -178,17 +179,17 @@
   <BalanceModes settings={room.modes} {host} {close} />
 {:else if modal === 'start' || modal === 'leave'}
   {@const start = modal === 'start'}
-  <Modal title={start ? '게임 시작' : host ? '방 닫기' : '방 나가기'} {close}>
+  <Modal title={start ? $t('table.start') : host ? $t('table.closeRoom') : $t('table.leaveRoom')} {close}>
     <p class="mb-6 font-semibold">
-      {#if start}{room.count}명으로 게임을 시작할까요?
+      {#if start}{$t('table.startPrompt', { count: room.count })}
         {#each activeModes as mode}<span class="block mt-2 text-sm text-[var(--teal)]">
-            {mode.title} 적용
+            {$t('table.modeEnabled', { mode: $t('mode.' + mode.key + '.title') })}
           </span>{/each}
-      {:else if host}방장이 나가면 방이 닫히고 모든 참가자가 방 목록으로 돌아갑니다. 방을 닫을까요?
-      {:else}대기실에서 나갈까요?{/if}
+      {:else if host}{$t('table.closePrompt')}
+      {:else}{$t('table.leavePrompt')}{/if}
     </p>
     <div class="flex gap-3">
-      <button class="secondary" onclick={close}>취소</button>
+      <button class="secondary" onclick={close}>{$t('table.cancel')}</button>
       <button
         class={start ? 'primary' : 'danger'}
         disabled={$busy}
@@ -197,46 +198,50 @@
           close()
         }}
       >
-        {start ? '시작하기' : host ? '방 닫기' : '나가기'}
+        {start ? $t('table.startConfirm') : host ? $t('table.closeRoom') : $t('table.leave')}
       </button>
     </div>
   </Modal>
 {:else if modal === 'stop' && host && g && g.phase !== 'end'}
-  <Modal title="게임을 끝낼까요?" close={() => (modal = 'list')}>
-    <p class="mb-5 font-semibold">
-      승패 없이 이번 판을 끝내고 모두의 역할을 공개합니다. 공개 후에는 이어서 할 수 없어요.
-    </p>
+  <Modal title={$t('table.stopPrompt')} close={() => (modal = 'list')}>
+    <p class="mb-5 font-semibold">{$t('table.stopWarning')}</p>
     <div class="flex gap-3">
-      <button class="secondary" onclick={() => (modal = 'list')}>취소</button>
+      <button class="secondary" onclick={() => (modal = 'list')}>{$t('table.cancel')}</button>
       <button class="danger" disabled={$busy} onclick={() => send({ type: 'reset', confirmed: true })}>
-        게임 끝내기
+        {$t('table.stop')}
       </button>
     </div>
   </Modal>
 {:else if modal === 'list'}
   <Modal
-    title={g?.phase === 'end' ? '역할 공개' : selecting ? prompt + ' 선택' : '참가자 ' + room.count + '명'}
+    title={g?.phase === 'end'
+      ? $t('table.reveal')
+      : selecting
+        ? $t('table.choose', { target: prompt })
+        : $t('table.players', { count: room.count })}
     {close}
   >
     {#if g?.firstPresident?.method === 'random'}
       <p class="mb-2 flex items-center gap-2 rounded-lg bg-[#ffd667] p-2 text-sm font-bold">
-        <Icon name="lucide:dices" size={17} />첫 대통령 랜덤 추첨 · {room.players.find(
-          (p) => p.id === g?.firstPresident?.id,
-        )?.name}
+        <Icon name="lucide:dices" size={17} />{$t('table.draw', {
+          name: room.players.find((p) => p.id === g?.firstPresident?.id)?.name ?? '',
+        })}
       </p>
     {/if}
     {#if g?.modes.secretBallot && g.tally && g.phase !== 'end'}
-      <p class="mb-2 text-sm font-semibold">비밀 투표 · 찬성 {g.tally.ja}표 · 반대 {g.tally.nein}표</p>
+      <p class="mb-2 text-sm font-semibold">
+        {$t('table.secretTally', { yes: g.tally.ja, no: g.tally.nein })}
+      </p>
     {/if}
     {#if g?.publicInvestigations.length}
       <div class="mb-2 rounded-lg bg-[#f2ebd8] p-3 text-sm font-semibold">
-        <b>공개 조사 기록</b>
+        <b>{$t('table.publicRecord')}</b>
         {#each g.publicInvestigations as record}
           <p>
             R{record.round} · {room.players.find((p) => p.id === record.target)?.name} · {record.party ===
             'liberal'
-              ? '자유당'
-              : '파시스트'} 소속
+              ? $t('table.liberal')
+              : $t('table.fascist')}
           </p>
         {/each}
       </div>
@@ -258,13 +263,15 @@
               class="shrink-0"
               style:color={g.roles[player.id] === 'liberal' ? 'var(--teal)' : 'var(--fas)'}
             >
-              {g.auditor === player.id ? '감찰관' : roles[g.roles[player.id]]}
+              {g.auditor === player.id ? $t('seats.auditor') : $roles[g.roles[player.id]]}
             </strong>
           {:else}
-            {#if g?.president === player.id}대통령{:else if g?.chancellor === player.id}수상{/if}
+            {#if g?.president === player.id}{$t('seats.president')}{:else if g?.chancellor === player.id}{$t(
+                'seats.chancellor',
+              )}{/if}
             {#if g?.votes[player.id]}<img
                 src="./art/{g.votes[player.id]}.png"
-                alt={g.votes[player.id]}
+                alt={g.votes[player.id] === 'ja' ? $t('seats.yes') : $t('seats.no')}
                 width="37"
               />{/if}
           {/if}
@@ -274,60 +281,65 @@
     </div>
     {#if host && g && g.phase !== 'end'}
       <button class="danger mt-4" disabled={$busy} onclick={() => (modal = 'stop')}>
-        게임 끝내고 역할 공개
+        {$t('table.stopAndReveal')}
       </button>
     {/if}
   </Modal>
 {:else if modal === 'target' && g && selected}
-  <Modal title={prompt + ' 확인'} {close}>
-    {#if g.countersign}<p class="mb-2 font-bold">수상이 서명해야 명령이 집행됩니다.</p>{/if}
+  <Modal title={$t('table.confirmTarget', { target: prompt })} {close}>
+    {#if g.countersign}<p class="mb-2 font-bold">{$t('table.countersign')}</p>{/if}
     {#if g.modes.publicLiberal && g.power === 'investigate'}
-      <p class="mb-2 font-bold text-[var(--fas)]">퍼블릭 리버럴 모드 · 조사 결과 전체 공개</p>
+      <p class="mb-2 font-bold text-[var(--fas)]">{$t('table.investigationWarning')}</p>
       <p class="mb-6 text-lg">
         {#if g.allies.some((a) => a.id === selected?.id)}
-          동료 <b>{selected.name}</b> 님이 파시스트 소속이라는 사실이 모두에게 공개됩니다. 정말 조사할까요?
+          {$t('table.investigateAlly', { name: selected.name })}
         {:else}
-          <b>{selected.name}</b> 님의 소속 정당이 모두에게 공개됩니다. 조사할까요?
+          {$t('table.investigatePublicly', { name: selected.name })}
         {/if}
       </p>
     {:else}
       <p class="mb-6 text-lg">
-        <b>{selected.name}</b> 님을 {g.power === 'execute'
-          ? '처형'
-          : g.power === 'investigate'
-            ? '조사'
-            : '지목'}할까요?
+        {$t(
+          g.power === 'execute'
+            ? 'table.executePrompt'
+            : g.power === 'investigate'
+              ? 'table.investigatePrompt'
+              : 'table.selectPrompt',
+          { name: selected.name },
+        )}
       </p>
     {/if}
     <div class="flex gap-3">
-      <button class="secondary" onclick={close}>취소</button>
+      <button class="secondary" onclick={close}>{$t('table.cancel')}</button>
       <button
         class={g.power === 'execute' ? 'danger' : 'primary'}
         disabled={$busy}
         onclick={() => target(g!, selected!)}
       >
-        확인
+        {$t('table.confirm')}
       </button>
     </div>
   </Modal>
 {:else if modal === 'player' && selected}
   <Modal title={selected.name} {close}>
     <p class="muted font-semibold">
-      {room.players.findIndex((p) => p.id === selected?.id) + 1}번 자리{selected.id === room.host.id
-        ? ' · 방장'
-        : ''}{selected.id === me.id ? ' · 나' : ''}
+      {$t('table.seat', {
+        number: room.players.findIndex((p) => p.id === selected?.id) + 1,
+      })}{#if selected.id === room.host.id}
+        · {$t('seats.host')}{/if}{#if selected.id === me.id}
+        · {$t('seats.self')}{/if}
     </p>
     {#if host && selected.id !== me.id}
       <button class="danger mt-5" onclick={() => (modal = 'kick')}>
-        <Icon name="lucide:user-round-minus" />강퇴하기
+        <Icon name="lucide:user-round-minus" />{$t('table.kick')}
       </button>
     {/if}
   </Modal>
 {:else if modal === 'kick' && selected}
-  <Modal title="참가자 강퇴" {close}>
-    <p class="mb-6"><b>{selected.name}</b> 님을 내보낼까요?</p>
+  <Modal title={$t('table.kickTitle')} {close}>
+    <p class="mb-6">{$t('table.kickPrompt', { name: selected.name })}</p>
     <div class="flex gap-3">
-      <button class="secondary" onclick={close}>취소</button>
+      <button class="secondary" onclick={close}>{$t('table.cancel')}</button>
       <button
         class="danger"
         disabled={$busy}
@@ -336,7 +348,7 @@
           void send({ type: 'kick', target: selected!.id })
         }}
       >
-        강퇴
+        {$t('table.kickConfirm')}
       </button>
     </div>
   </Modal>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GameView, Player } from '../shared/types'
+  import { t } from './i18n'
   import { parties, powers } from './labels'
   import Icon from './Icon.svelte'
   import PolicyDetails from './PolicyDetails.svelte'
@@ -28,7 +29,7 @@
 
 <div class="summary">
   <div class="board">
-    <button class="tracks" onclick={openHistory} aria-label="정책 시행 기록">
+    <button class="tracks" onclick={openHistory} aria-label={$t('board.history')}>
       {#each parties as party}
         {@const liberal = party === 'liberal'}
         {@const limit = liberal ? 5 : 6}
@@ -36,7 +37,7 @@
           <span class="label">
             <span class="emblem" style:mask-image={'url(./art/' + (liberal ? 'bird' : 'skull') + '.png)'}
             ></span>
-            <span>{liberal ? '자유' : '파시스트'}</span>
+            <span>{$t('board.' + party)}</span>
             <b>{game.policies[party]}</b>
           </span>
           {#each Array(limit) as _, i}
@@ -51,9 +52,9 @@
               <span class="content">
                 <span class="num">{i + 1}</span>
                 {#if power}
-                  <span>{powers[power]}{i === 4 ? ' · 거부권' : ''}</span>
+                  <span>{i === 4 ? $t('board.withVeto', { power: $powers[power] }) : $powers[power]}</span>
                 {:else if i === limit - 1}
-                  승리
+                  {$t('board.win')}
                 {/if}
               </span>
               {#if done}<span class="check"><Icon name="boxicons:check-circle-filled" size={19} /></span>{/if}
@@ -63,16 +64,19 @@
       {/each}
     </button>
     <span class="tracker">
-      선거 마커
+      {$t('board.tracker')}
       <span class="flex items-center gap-1.5">
         {#each [1, 2, 3] as step}
           <span class="point" class:marked={step <= game.tracker}></span>
         {/each}
       </span>
     </span>
-    <button class="deck" onclick={() => (panel = 'deck')} aria-label="정책 카드 더미">
-      <span class="pile"><span class="stack"></span> 정책 <b>{game.draw}</b></span>
-      <span class="pile"><span class="stack discard"></span> 폐기 <b>{game.discard}</b></span>
+    <button class="deck" onclick={() => (panel = 'deck')} aria-label={$t('board.deck')}>
+      <span class="pile"><span class="stack"></span> {$t('board.draw')} <b>{game.draw}</b></span>
+      <span class="pile">
+        <span class="stack discard"></span>
+        {$t('board.discard')} <b>{game.discard}</b>
+      </span>
       {#if shuffled}
         {#each [0, 1, 2, 3] as n}<span class="stack flying" style:animation-delay={n * 120 + 'ms'}
           ></span>{/each}
@@ -168,7 +172,7 @@
     justify-content: center;
     font-weight: 700;
     font-size: 0.91em;
-    white-space: nowrap;
+    line-height: 1.05;
   }
   .num {
     opacity: 0.8;

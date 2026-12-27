@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import type { GameView, Player } from '../shared/types'
   import { roles } from './labels'
-  import { secretNotice } from '../shared/modes'
+  import { t } from './i18n'
   import { clockOffset } from './session'
   let {
     game,
@@ -30,34 +30,34 @@
   }
 </script>
 
-<button class="privacy" class:closing onclick={hide} aria-label="역할 닫기">
+<button class="privacy" class:closing onclick={hide} aria-label={$t('role.close')}>
   <span class="secret">
-    <span class="subtitle">나의 비밀 역할</span>
-    <strong>{game.audit ? '감찰관' : game.role && roles[game.role]}</strong>
+    <span class="subtitle">{$t('role.secret')}</span>
+    <strong>{game.audit ? $t('role.auditor') : game.role && $roles[game.role]}</strong>
     <span class="allies">
       {#if game.audit}
-        <span>자유당 소속 · 비밀 감사 {game.audit.remaining}회 남음</span>
-        <span class="text-sm">토론 중 이 봉투에서 폐기 카드를 확인할 수 있어요.</span>
+        <span>{$t('role.audits', { count: game.audit.remaining })}</span>
+        <span class="text-sm">{$t('role.auditHint')}</span>
       {/if}
       {#each ['hitler', 'fascist'] as role}
         {@const friends = game.allies.filter((a) => a.role === role)}
         {#if friends.length}
           <span>
-            <b>{role === 'hitler' ? '히틀러' : '파시스트'}</b>
+            <b>{role === 'hitler' ? $roles.hitler : $roles.fascist}</b>
             {friends.map((a) => name(a.id)).join(', ')}
           </span>
         {/if}
       {/each}
       {#if game.modes.secretHitler && game.role === 'fascist'}
-        <span class="text-sm mt-2">“시크릿” 히틀러 모드 · {secretNotice}</span>
+        <span class="text-sm mt-2">{$t('mode.secretHitler.title')} · {$t('mode.secretNotice')}</span>
       {/if}
     </span>
   </span>
-  <span class="hint">화면을 누르면 닫힙니다</span>
+  <span class="hint">{$t('role.hint')}</span>
 </button>
 {#if !closing && game.audit && (game.audit.canAudit || game.audit.reports.length)}
   <button class="audit-link" onclick={audit}>
-    {game.audit.canAudit ? '정부 감사하기' : '기밀 감사 보고서'}
+    {game.audit.canAudit ? $t('role.audit') : $t('audit.report')}
   </button>
 {/if}
 

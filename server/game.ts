@@ -49,7 +49,7 @@ export type Game = Omit<
 
 export class GameError extends Error {}
 
-function check(condition: unknown, message = '지금은 할 수 없는 행동이에요.'): asserts condition {
+function check(condition: unknown, message = 'error.action'): asserts condition {
   if (!condition) throw new GameError(message)
 }
 
@@ -63,7 +63,7 @@ function shuffle<T>(items: T[]): T[] {
 
 export function newGame(players: Player[], now: number, modes = defaultModes): Game {
   const count = distribution(players.length)
-  check(count.liberal > 0, '5명부터 16명까지 시작할 수 있어요.')
+  check(count.liberal > 0, 'error.playerCount')
   check(new Set(players.map((p) => p.id)).size === players.length)
   const roles = shuffle<Role>([
     ...Array(count.liberal).fill('liberal'),
@@ -356,7 +356,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
     case 'countersign': {
       check(g.phase === 'countersign' && chancellor && g.proposed && typeof action.approve === 'boolean')
       const target = g.proposed
-      check(action.approve || !g.rejected, '이미 한 번 서명을 거부했습니다.')
+      check(action.approve || !g.rejected, 'error.refused')
       g.proposed = null
       if (action.approve) return executive(g, target)
       g.rejected = target
@@ -388,7 +388,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
     case 'nominate':
     case 'power':
       check(action.type === g.phase && (action.type === 'first' ? hostId === actorId : president))
-      check(eligible(g, players).includes(action.target), '선택할 수 없는 대상이에요.')
+      check(eligible(g, players).includes(action.target), 'error.target')
       if (action.type === 'first') {
         g.president = action.target
         g.firstPresident = { id: g.president, method: 'manual' }
@@ -399,13 +399,10 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
         return enter(g, 'vote')
       }
       if (action.type === 'power' && g.power === 'investigate' && g.modes.publicLiberal) {
-        check(
-          action.confirmed === true,
-          '퍼블릭 리버럴 모드에서는 조사 결과가 모두에게 공개됩니다. 다시 확인해 주세요.',
-        )
+        check(action.confirmed === true, 'error.publicInvestigation')
       }
       if (g.modes.countersign) {
-        check(action.target !== g.rejected, '수상이 거부한 대상은 다시 지목할 수 없습니다.')
+        check(action.target !== g.rejected, 'error.rejected')
         g.proposed = action.target
         return enter(g, 'countersign')
       }
@@ -413,7 +410,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
     case 'vote':
       check(g.phase === 'vote' && !g.dead.includes(actorId))
       check(action.vote === 'ja' || action.vote === 'nein')
-      check(!Object.hasOwn(g.votes, actorId), '이미 투표했어요.')
+      check(!Object.hasOwn(g.votes, actorId), 'error.voted')
       g.votes[actorId] = action.vote
       return ballot(g, players.length - g.dead.length)
     case 'discard':
@@ -424,7 +421,7 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       check(Number.isInteger(index) && index >= 0 && index < g.hand.length)
       check(
         action.confirmed === true || !needsConfirmation(g.roles[actorId], g.hand, index),
-        '선택한 정책을 한 번 더 확인해 주세요.',
+        'error.confirmPolicy',
       )
       const [card] = g.hand.splice(index, 1)
       if (discard) {
@@ -459,10 +456,10 @@ export function act(g: Game, players: Player[], hostId: string, actorId: string,
       return enter(g, 'discuss')
     case 'next':
       check(g.phase === 'discuss' && hostId === actorId)
-      check(!pendingInquiry(g, players, actorId), '국정조사 요구 여부를 모두 제출해야 합니다.')
+      check(!pendingInquiry(g, players, actorId), 'error.inquiry')
       return nextRound(g, players)
     default:
-      throw new GameError('알 수 없는 행동이에요.')
+      throw new GameError('error.unknownAction')
   }
 }
 

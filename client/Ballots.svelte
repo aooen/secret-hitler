@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import type { Vote } from '../shared/types'
   import { busy, send, covered } from './session'
   import Icon from './Icon.svelte'
@@ -39,10 +40,10 @@
 </script>
 
 <div class="ballots" class:armed>
-  <p><Icon name="lucide:arrow-up" size={15} />{armed ? '놓아서 투표하기' : '카드를 위로 끌어 투표하세요'}</p>
+  <p><Icon name="lucide:arrow-up" size={15} />{armed ? $t('ballots.release') : $t('ballots.drag')}</p>
   <div class="flex justify-center gap-4">
     {#each choices as choice}
-      {@const label = choice === 'ja' ? '찬성' : '반대'}
+      {@const label = choice === 'ja' ? $t('ballots.yes') : $t('ballots.no')}
       <div class="choice">
         <button
           aria-label={label}
@@ -59,7 +60,7 @@
             if (e.detail === 0) void send({ type: 'vote', vote: choice })
           }}
         >
-          <img src="./art/{choice}.png" alt={choice === 'ja' ? 'Ja' : 'Nein'} />
+          <img src="./art/{choice}.png" alt={label} />
         </button>
         <span aria-hidden="true">{label}</span>
       </div>

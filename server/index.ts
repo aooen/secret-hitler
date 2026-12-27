@@ -1,3 +1,6 @@
+import { locales, translator } from '../shared/i18n'
+import { matchLocale, negotiateLocale } from '../shared/locale'
+import { localizeError } from './errors'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { Hono } from 'hono'
@@ -8,6 +11,11 @@ import { GameError } from './game'
 import { mcpConfig, normalizeBasePath } from './config'
 import { mcpHandler } from './mcp'
 import { RequestError, Store } from './store'
+
+const supported = Object.keys(locales)
+function translate(header?: string) {
+  return translator(negotiateLocale(header, supported, process.env.PUBLIC_DEFAULT_LOCALE))
+}
 
 const cookieName = 'sh_session'
 
@@ -40,14 +48,16 @@ export function createApp(store: Store, path?: string, mcp = mcpConfig()) {
 
   app.use(api + '/*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store')
-    c.header('Vary', 'Cookie')
+    c.header('Vary', 'Cookie, Accept-Language')
+    const detected = matchLocale(c.req.header('Accept-Language'), supported)
+    if (detected) c.header('Content-Language', detected)
     const origin = c.req.header('Origin')
     const site = c.req.header('Sec-Fetch-Site')
     if (
       (site && site !== 'same-origin' && site !== 'none') ||
       (origin && (!URL.canParse(origin) || new URL(origin).host !== new URL(c.req.url).host))
     ) {
-      throw new RequestError('다른 출처의 요청입니다.', 403)
+      throw new RequestError('error.crossOrigin', 403)
     }
     await next()
   })
@@ -71,11 +81,11 @@ export function createApp(store: Store, path?: string, mcp = mcpConfig()) {
     api + '/action',
     bodyLimit({
       maxSize: 8192,
-      onError: (c) => c.json({ error: '요청이 너무 큽니다.' }, 413),
+      onError: (c) => c.json({ error: translate(c.req.header('Accept-Language'))('error.size') }, 413),
     }),
     async (c) => {
       if (!/^application\/json(?:\s*;|$)/i.test(c.req.header('Content-Type') ?? '')) {
-        throw new RequestError('JSON 형식으로 요청해 주세요.', 400)
+        throw new RequestError('error.json', 400)
       }
       const body = await c.req.json<unknown>().catch(() => null)
       return c.json(store.submit(getCookie(c, cookieName), body))
@@ -94,10 +104,11 @@ export function createApp(store: Store, path?: string, mcp = mcpConfig()) {
   )
 
   app.onError((error, c) => {
-    if (error instanceof RequestError) return c.json({ error: error.message }, error.status)
-    if (error instanceof GameError) return c.json({ error: error.message }, 409)
+    const t = translate(c.req.header('Accept-Language'))
+    if (error instanceof RequestError) return c.json({ error: localizeError(error.message, t) }, error.status)
+    if (error instanceof GameError) return c.json({ error: localizeError(error.message, t) }, 409)
     console.error(error)
-    return c.json({ error: '잠시 후 다시 시도해 주세요.' }, 500)
+    return c.json({ error: t('error.retry') }, 500)
   })
   return app
 }

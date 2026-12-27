@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import type { Player } from '../shared/types'
   import Icon from './Icon.svelte'
   let {
@@ -9,7 +10,7 @@
 </script>
 
 <span class="player-name">
-  <span class:truncate={compact}>{player.name}{self ? ' (나)' : ''}</span>
+  <span class:truncate={compact}>{self ? $t('playerName.self', { name: player.name }) : player.name}</span>
   {#if player.isAI}
     <span class="robot" role="img" aria-label="AI" title="AI">
       <Icon name="boxicons:robot" size={16} />

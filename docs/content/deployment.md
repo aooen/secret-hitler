@@ -13,6 +13,7 @@ Copy `.env.example` to `.env` at the repository root. For a subpath deployment, 
 BASE_PATH=/hitler
 PORT=3000
 BIND_ADDRESS=127.0.0.1
+PUBLIC_DEFAULT_LOCALE=en
 ```
 
 ```sh
@@ -21,16 +22,17 @@ docker compose up -d --build --wait
 
 Check the game at `http://127.0.0.1:3000/hitler/`, the docs at `/hitler/docs/` and the health endpoint at `/hitler/health`. The game redirects `/hitler` to `/hitler/`.
 
-| Setting        | Effect                                                                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BASE_PATH`    | Supply a path only. Use `/` for the root or a nested path like `/games/hitler`. Keep it identical at build time and runtime so the documentation links resolve. |
-| `PORT`         | Defaults to `3000`. Compose uses the same port on the host and inside the container.                                                                            |
-| `BIND_ADDRESS` | Compose publishes the port on this host address, defaulting to `127.0.0.1`. Running Bun directly always listens on `0.0.0.0`.                                   |
-| `DATA_DIR`     | Stores SQLite data in `./data` with local Bun. Compose mounts the `table-data` volume at `/data`.                                                               |
+| Setting                 | Effect                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BASE_PATH`             | Supply a path only. Use `/` for the root or a nested path like `/games/hitler`. Keep it identical at build time and runtime so the documentation links resolve.                |
+| `PUBLIC_DEFAULT_LOCALE` | Fallback if neither a saved choice nor a supported browser language is available. Defaults to `en`. The browser bundle can expose `PUBLIC_*` values. Keep secrets out of them. |
+| `PORT`                  | Defaults to `3000`. Compose uses the same port on the host and inside the container.                                                                                           |
+| `BIND_ADDRESS`          | Compose publishes the port on this host address, defaulting to `127.0.0.1`. Running Bun directly always listens on `0.0.0.0`.                                                  |
+| `DATA_DIR`              | Stores SQLite data in `./data` with local Bun. Compose mounts the `table-data` volume at `/data`.                                                                              |
 
-Rebuild with `docker compose up -d --build --wait` after changing `BASE_PATH`. For runtime-only changes use `docker compose up -d --wait`. Use `docker compose stop` and `docker compose start` to pause and resume the same installation.
+Rebuild with `docker compose up -d --build --wait` after changing `BASE_PATH` or a public build variable. For runtime-only changes use `docker compose up -d --wait`. Use `docker compose stop` and `docker compose start` to pause and resume the same installation.
 
-For direct access from a trusted LAN with Compose, set `BIND_ADDRESS=0.0.0.0` and share the host's LAN address, for example `http://192.168.1.10:3000/hitler/`. This exposes the port on all IPv4 interfaces. Limit access to the intended network.
+For direct access from a trusted LAN, set `BIND_ADDRESS=0.0.0.0` and share the host's LAN address, for example `http://192.168.1.10:3000/hitler/`. This exposes the port on all IPv4 interfaces. Limit access to the intended network.
 
 ## Nginx
 

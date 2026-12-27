@@ -27,15 +27,15 @@ export class RequestError extends Error {
 
 function check(
   valid: unknown,
-  message = '잘못된 요청입니다.',
+  message = 'error.invalid',
   status: RequestError['status'] = 400,
 ): asserts valid {
   if (!valid) throw new RequestError(message, status)
 }
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
-const stale = '진행 상황이 바뀌었습니다. 다시 확인해 주세요.'
-const invalidToken = 'AI 세션 토큰을 확인해 주세요.'
+const stale = 'error.stale'
+const invalidToken = 'error.aiToken'
 
 function player(row: PlayerRow): Player {
   return { id: row.id, name: row.name, isAI: !!row.isAI }
@@ -48,7 +48,7 @@ function cleanName(input: string, max: number) {
     /[^\p{Z}\p{C}\p{M}]/u.test(name) &&
       !/[\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]/u.test(name) &&
       [...name].length <= max,
-    `이름은 1~${max}자로 입력해 주세요.`,
+    max === 8 ? 'error.playerName' : 'error.roomName',
   )
   return name
 }
@@ -125,7 +125,7 @@ function parseRequest(input: unknown): RequestBody {
     case 'randomFirst':
       break
     default:
-      throw new RequestError('알 수 없는 요청입니다.', 400)
+      throw new RequestError('error.unknown', 400)
   }
   return body
 }
@@ -231,7 +231,7 @@ export class Store {
 
   private load(id: string, now: number): Room {
     const row = this.db.query<RoomRow, [string]>('SELECT * FROM rooms WHERE id = ?').get(id)
-    check(row, '이미 닫힌 방입니다.', 409)
+    check(row, 'error.closed', 409)
     const players = this.db
       .query<PlayerRow, [string]>('SELECT id, name, isAI FROM players WHERE roomId = ? ORDER BY seat')
       .all(id)
@@ -330,7 +330,7 @@ export class Store {
     return this.db
       .transaction(() => {
         const member = this.member(token, channel)
-        check(member, channel === 'mcp' ? invalidToken : '세션을 다시 확인해 주세요.', 401)
+        check(member, channel === 'mcp' ? invalidToken : 'error.session', 401)
         const now = this.clock()
         const digest = sha256(JSON.stringify(body))
         const receipt = this.db
@@ -339,7 +339,7 @@ export class Store {
           )
           .get(member.id, body.key)
         if (receipt) {
-          check(receipt.digest === digest, '이미 사용된 요청 번호입니다.', 409)
+          check(receipt.digest === digest, 'error.receipt', 409)
         } else {
           this.apply(member, body, now)
           this.db
@@ -359,7 +359,7 @@ export class Store {
         this.db.query('UPDATE players SET name = ? WHERE id = ?').run(cleanName(a.name, 8), member.id)
         return
       }
-      check(member.name, '먼저 이름을 입력해 주세요.', 409)
+      check(member.name, 'error.nameRequired', 409)
       if (a.type === 'create') {
         const id = randomUUID()
         this.db
@@ -370,11 +370,11 @@ export class Store {
       }
       check(a.type === 'join', stale, 409)
       const room = this.load(a.id, now)
-      check(!room.game, '이미 게임이 시작되었습니다.', 409)
-      check(room.players.length < 16, '방이 가득 찼습니다.', 409)
+      check(!room.game, 'error.started', 409)
+      check(room.players.length < 16, 'error.full', 409)
       check(
         !room.players.some((p) => p.name.toLowerCase() === member.name.toLowerCase()),
-        '같은 이름이 있습니다. 다른 이름을 입력해 주세요.',
+        'error.duplicate',
         409,
       )
       this.db
@@ -412,11 +412,7 @@ export class Store {
       check(body.gameId === game.id && body.step === game.step, stale, 409)
       switch (a.type) {
         case 'reset':
-          check(
-            isHost && (game.phase === 'end' || a.confirmed === true),
-            '게임 중에는 방장의 종료 확인이 필요합니다.',
-            403,
-          )
+          check(isHost && (game.phase === 'end' || a.confirmed === true), 'error.confirmStop', 403)
           if (game.phase === 'end') room.game = null
           else stopGame(game)
           break
@@ -428,7 +424,7 @@ export class Store {
         case 'modes':
         case 'leave':
         case 'start':
-          throw new RequestError('게임 진행 중에는 사용할 수 없습니다.')
+          throw new RequestError('error.playing')
         default:
           act(game, players, room.hostId, member.id, a)
       }
@@ -439,7 +435,7 @@ export class Store {
       }
     } else {
       check(!body.gameId && body.step == null, stale, 409)
-      check(isHost || a.type === 'leave', '방장만 할 수 있습니다.', 403)
+      check(isHost || a.type === 'leave', 'error.host', 403)
       switch (a.type) {
         case 'leave':
         case 'kick': {
@@ -449,7 +445,7 @@ export class Store {
             return
           }
           const target = a.type === 'kick' ? a.target : member.id
-          check(a.type === 'leave' || target !== member.id, '자신을 내보낼 수 없습니다.')
+          check(a.type === 'leave' || target !== member.id, 'error.kickSelf')
           const result = this.db
             .query('UPDATE players SET roomId = NULL WHERE id = ? AND roomId = ?')
             .run(target, room.id)
@@ -459,7 +455,7 @@ export class Store {
         case 'reorder':
           check(
             a.order.length === players.length && players.every((p) => a.order.includes(p.id)),
-            '모든 참가자를 한 자리씩 배치해 주세요.',
+            'error.seats',
           )
           a.order.forEach((id, seat) =>
             this.db.query('UPDATE players SET seat = ? WHERE id = ?').run(seat, id),
@@ -469,7 +465,7 @@ export class Store {
           Object.assign(room.modes, a.modes)
           break
         case 'start':
-          check(players.length >= 5 && players.length <= 16, '5명부터 16명까지 시작할 수 있습니다.', 409)
+          check(players.length >= 5 && players.length <= 16, 'error.count', 409)
           room.game = newGame(players, now, room.modes)
           break
         default:

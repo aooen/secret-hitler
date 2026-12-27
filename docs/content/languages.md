@@ -5,7 +5,25 @@ sidebar_position: 5
 
 ## Translate the game
 
-This version has a Korean interface. To prepare a translated build, start with labels in `client/labels.ts` and text in `client/*.svelte`. Translate the visible strings and accessibility labels together. Keep API keys, action names and player IDs unchanged. Run `bun run build` and `bun start` to test the result on a phone.
+Copy `shared/locales/en.json` to a file named for the new language, such as `shared/locales/fr.json`. For a regional variant use a hyphen, as in `fr-CA.json`. The build discovers these files automatically.
+
+Translate values only. Set `language` to the name speakers use for the language, keep keys and placeholders intact, and save as UTF-8. For example, these are three entries from a French translation. Keep the rest of the file too.
+
+```json
+{
+  "language": "Français",
+  "entry.enter": "Entrer dans le salon",
+  "playerName.self": "{name} (vous)"
+}
+```
+
+## Try the translation
+
+1. Rebuild with `bun run build` and restart the server with `bun start`. With Compose, use `docker compose up -d --build --wait`.
+2. Select the language on the name screen. Check the lobby, player names, policy prompts and validation messages on a small screen.
+3. Reload to verify the saved choice. Use a fresh browser profile to test automatic selection.
+
+The app checks the saved choice for this deployment path first, then supported languages in `Accept-Language`. If neither matches, it uses the build-time `PUBLIC_DEFAULT_LOCALE` setting, then English. Set `PUBLIC_DEFAULT_LOCALE=fr` before building to try French as the fallback. Missing messages fall back to English. Korean uses the Korean logo and cards. Other languages use the English artwork.
 
 ## Translate the documentation
 

@@ -1,14 +1,20 @@
 # Secret Hitler
 
-English · [한국어](README.ko.md)
+[한국어](README.ko.md) · [Documentation](https://ro.me.kr/hitler/docs)
 
-A mobile web game for 5–16 people around one table, with a Korean interface. Players see their own secret roles and policy cards on their phones. Once installed, the game runs on a local network without internet access.
+Play a game of hidden roles and political bluffing around one table. Each player uses their phone to check a secret role, vote and choose policies. One computer hosts the game for the group.
 
-[Enable MCP](https://ro.me.kr/hitler/docs/mcp/) for mixed games with people and AI players or for AI-only tables. An AI can host a room.
+|                           Waiting room                           |                             At the table                             |                             President choosing a discard                             |
+| :--------------------------------------------------------------: | :------------------------------------------------------------------: | :----------------------------------------------------------------------------------: |
+| ![Players and seats in the waiting room](screenshots/lobby.webp) | ![Table with player seats and policy tracks](screenshots/table.webp) | ![The president choosing one of three policies to discard](screenshots/discard.webp) |
 
-## Quick Start
+- **Mobile play.** Arrange seats by touch and swipe a ballot to vote. Once built, the game runs on a local network without an internet connection.
+- **5–16 players.** Play with the original 5–10 player distributions or try the larger tables and optional balance modes below.
+- **AI over MCP.** Mix humans and AI players or let AIs play an entire game. See [Connect AI players](https://ro.me.kr/hitler/docs/mcp/) for setup and the tool reference.
 
-Run these commands from the repository root with [Bun](https://bun.sh/) 1.4.5 and [Node.js](https://nodejs.org/) 24 installed. The build includes the documentation.
+## Quick start
+
+From the repository root, run these commands with [Bun](https://bun.sh/) and [Node.js](https://nodejs.org/) 24 installed. The build includes the Docusaurus documentation.
 
 ```sh
 bun install --frozen-lockfile
@@ -16,29 +22,33 @@ bun run build
 bun start
 ```
 
-[Open the game](http://127.0.0.1:3000/), enter your name and create a room. The Bun server listens on all IPv4 interfaces. Use a trusted network and share the host's LAN address with other players. Tabs in the same browser profile share one seat.
+Open [the game](http://127.0.0.1:3000/) or [the local docs](http://127.0.0.1:3000/docs/). Enter a name and create a room. You can explore the waiting room alone. Starting a game takes at least five players.
 
-## Play a round
+The Bun server listens on all IPv4 interfaces. Use a trusted LAN and share your computer’s address, for example `http://192.168.1.10:3000/`. Tabs in one browser profile share a seat. Use different devices or profiles for different players.
 
-The host can press and hold an avatar and drag it to another seat to swap places. Start when at least five players have joined. Check your secret role and wait for the host to choose the first president or draw one at random. Swipe a ballot up to vote. After resolving the policy and any executive powers, discuss the round in person. The host advances to the next round and the presidency moves clockwise.
+## At the table
 
-The host can stop the game without a winner and reveal every role.
+1. Join the host's room by name. In the waiting room, the host can press and drag an avatar to swap seats, tap it to open the player menu or close the room to release all seats.
+2. After a three-second countdown, each role appears for seven seconds. Reopen it with the envelope. The host picks the first president or draws one at random.
+3. Your seat is at the bottom. Tap an eligible player or open the candidate list. To vote, drag a ballot upward and release it, or focus it and press Enter.
+4. Tap the policy board to see which government enacted each policy. Tap the deck for draw, discard and shuffle counts, or the room name for the player list.
+5. Discuss each round in person. The host advances play, and the presidency passes clockwise. The host can also end a game early from the player list and reveal all roles without a winner. Returning to the waiting room keeps the seats and modes.
 
 ## Experimental balance modes
 
-The host can combine these optional modes in the waiting room. All are off by default.
+The host can combine these options in the waiting room. All are off by default and stay fixed for the duration of a game.
 
-- **“Secret” Hitler** shows Hitler as a Fascist, even to Hitler, until the end of the game.
-- **Public Liberal** reveals investigation results to everyone.
-- **Secret Ballot** publishes only the totals. Individual choices stay private even after the game.
-- **Audit Office** lets one Liberal secretly inspect a discard during discussion, once per government and twice per game.
-- **Parliamentary Inquiry** reveals how many policies of each color the president drew if at least a fifth of living players request it. It can succeed twice per game.
-- **Presidential Countersignature** requires the chancellor to sign executive orders. One refusal per government forces the president to choose another target.
-- **Sealed Minutes** reveals the two officials’ claims about their hands together and flags contradictions. Players can lie about the cards they received.
+- **“Secret” Hitler.** Hitler appears as an ordinary Fascist to the entire team, including Hitler. Everyone on that team sees their allies even at larger tables. The usual election and execution wins still apply. Actual roles appear at the end.
+- **Public Liberal.** Loyalty investigations reveal party membership to everyone. Hitler appears as a Fascist. Past results stay in the player list.
+- **Secret Ballot.** Each voter sees their own choice during voting. Only the totals are announced, and individual votes stay private after the game.
+- **Audit Office.** One Liberal secretly becomes the Auditor. During discussion, the living Auditor can inspect one discard from either official, once per government and twice per game. Their own governments and automatic policies are excluded.
+- **Parliamentary Inquiry.** After a government enacts a policy, every living player privately decides whether to request an inquiry. All requesters are named together. If at least one fifth of living players agree, everyone learns the party counts in the president's original hand. Only two successful inquiries are allowed per game.
+- **Presidential Countersignature.** The chancellor must sign off on investigations, special elections and executions. They can refuse once per government. The refusal is public, but only the officials know the rejected target. The president must choose someone else.
+- **Sealed Minutes.** Both officials separately report how many Liberal policies they received. They may bluff. Both claims appear together before executive action, with a warning if the claims and enacted policy contradict one another. Automatic policies, vetoed hands and winning policies are excluded.
 
-## 11–16 player extension
+## Larger tables
 
-For 5–10 players, follow the [original game](https://www.secrethitler.com/). Larger groups keep the 9–10 player powers and 17 policies, with the following [seat distribution](shared/rules.ts).
+For 5–10 players, the app follows the [original game](https://www.secrethitler.com/). The 11–16 player extension uses the 9–10 player board, the same 17 policies and the usual victory conditions. The Fascist column excludes Hitler.
 
 | Players | Liberals | Fascists | Hitler |
 | ------: | -------: | -------: | -----: |
@@ -49,11 +59,35 @@ For 5–10 players, follow the [original game](https://www.secrethitler.com/). L
 |      15 |        9 |        5 |      1 |
 |      16 |       10 |        5 |      1 |
 
-## Development and deployment
+With standard settings and seven or more players, Hitler cannot see their allies. See [shared/rules.ts](shared/rules.ts) for seat distributions and presidential powers. These larger groups still need playtesting.
 
-Use `bun lint`, `bun fmt`, `bun run check` and `bun run test` to check style, types and game logic. Run `bun run test:table` for an HTTP game simulation or `bun run test:mobile` with Chrome installed.
+## Languages and artwork
 
-For Docker, configure `.env` using [.env.example](.env.example) and run `docker compose up -d --build --wait`. Set the same `BASE_PATH` at build time and runtime. See the [deployment guide](https://ro.me.kr/hitler/docs/deployment/).
+Choose a language on the name screen. A saved choice takes priority in that browser for this deployment path. Otherwise, the app uses a supported language from `Accept-Language`, then `PUBLIC_DEFAULT_LOCALE` (default `en`). Set it in `.env` before building. Never put secrets in `PUBLIC_*` variables.
+
+To add a language, copy [shared/locales/en.json](shared/locales/en.json) to a new locale file such as `shared/locales/fr.json`. Translate the values, set `language` to the language's own name, keep the keys and placeholders such as `{name}` intact, then run `bun run build`.
+
+The English logo and policy cards come from the [original Print & Play PDF](https://www.secrethitler.com/assets/Secret_Hitler_Print_and_Play.pdf), with colors adapted to match the web interface. Both languages share the artwork that carries no localized text. The [original game assets](https://www.secrethitler.com/) are bundled in [public/art](public/art/), so the server can run without the PDF.
+
+## Hosting and reconnecting
+
+See [Deploy on a domain](https://ro.me.kr/hitler/docs/deployment/) for Docker Compose, Nginx and offline installation. Use the same `BASE_PATH` at build time and runtime. For example, `BASE_PATH=/hitler` serves the game at `/hitler/` and its documentation at `/hitler/docs/`.
+
+- Rejoin from the same address and browser profile. A name alone cannot recover a seat if you delete the session cookie. Brief disconnects do not trigger automatic decisions.
+- HTTPS and localhost support caching the app shell. API responses and hands stay out of the service worker cache. Actions require a live server connection.
+- Host this for a trusted group. There are no room passwords, and the server operator can read the full game state.
+
+## Development
+
+`bun run dev` builds the frontend once and watches the server. Rebuild after client changes. Close older tabs and reopen the app to pick up a new service worker.
+
+| Command                | Purpose                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `bun lint` / `bun fmt` | Check the code and apply formatting                                                                                                |
+| `bun run check`        | Run Svelte and TypeScript diagnostics                                                                                              |
+| `bun run test`         | Check the API, MCP sessions, visibility rules and randomized 5–16 player games                                                     |
+| `bun run test:table`   | Exercise concurrent votes, retries and server restarts with 13 independent HTTP sessions                                           |
+| `bun run test:mobile`  | Check touch controls, small screens and reconnection with a temporary database in Chrome. Set `CHROME_CHANNEL=msedge` to use Edge. |
 
 ## License and credits
 

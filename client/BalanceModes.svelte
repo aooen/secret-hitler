@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Modes } from '../shared/types'
   import { modes } from '../shared/modes'
+  import { t } from './i18n'
   import { send, busy } from './session'
   import Modal from './Modal.svelte'
   import Icon from './Icon.svelte'
@@ -9,18 +10,17 @@
   let expanded = $state<keyof Modes | null>(null)
 </script>
 
-<Modal title="실험적 밸런스 패치" {close}>
-  <p class="muted text-sm">
-    {host ? '여러 모드를 함께 켤 수 있어요. 변경하면 바로 저장돼요.' : '방장이 대기실에서 설정할 수 있어요.'}
-  </p>
+<Modal title={$t('mode.title')} {close}>
+  <p class="muted text-sm">{host ? $t('mode.hostHint') : $t('mode.guestHint')}</p>
   {#each modes as mode}
+    {@const title = $t('mode.' + mode.key + '.title')}
     {@const active = settings[mode.key]}
     {@const open = expanded === mode.key}
     <div class="option">
-      <strong>{mode.title}</strong>
+      <strong>{title}</strong>
       <button
         class="icon-btn"
-        aria-label={mode.title + ' 설명'}
+        aria-label={$t('mode.about', { title })}
         aria-expanded={open}
         onclick={() => (expanded = open ? null : mode.key)}
       >
@@ -29,7 +29,7 @@
       <button
         class="toggle"
         role="switch"
-        aria-label={mode.title}
+        aria-label={title}
         aria-checked={active}
         disabled={!host || $busy}
         onclick={() => send({ type: 'modes', modes: { ...settings, [mode.key]: !active } })}
@@ -37,7 +37,7 @@
         <span class:active></span>
       </button>
     </div>
-    {#if open}<p class="detail">{mode.description}</p>{/if}
+    {#if open}<p class="detail">{$t('mode.' + mode.key + '.description')}</p>{/if}
   {/each}
 </Modal>
 

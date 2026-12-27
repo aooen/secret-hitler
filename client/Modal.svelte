@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n'
   import { onMount, type Snippet } from 'svelte'
   import Icon from './Icon.svelte'
   let { title, close, children }: { title: string; close: () => void; children: Snippet } = $props()
@@ -21,7 +22,9 @@
   <section>
     <header class="mb-4 flex items-center justify-between gap-2">
       <h2 class="text-xl font-extrabold">{title}</h2>
-      <button class="icon-btn -mr-2" onclick={close} aria-label="닫기"><Icon name="lucide:x" /></button>
+      <button class="icon-btn -mr-2" onclick={close} aria-label={$t('modal.close')}>
+        <Icon name="lucide:x" />
+      </button>
     </header>
     {@render children()}
   </section>

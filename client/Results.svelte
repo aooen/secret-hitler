@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { t } from './i18n'
   import type { GameView } from '../shared/types'
-  import { policies } from './labels'
   import { busy, send } from './session'
   import Icon from './Icon.svelte'
   let { game, host }: { game: GameView; host: boolean } = $props()
@@ -10,8 +10,8 @@
 <div class="results">
   {#if game.reason === 'stopped'}
     <div class="banner stopped" role="status">
-      <h1>게임 종료 · 역할 공개</h1>
-      <p>방장이 승패 없이 이번 판을 종료했습니다</p>
+      <h1>{$t('results.reveal')}</h1>
+      <p>{$t('results.stopped')}</p>
     </div>
   {:else}
     <div class="banner" class:liberal role="status">
@@ -20,23 +20,26 @@
         alt=""
       />
       <div>
-        <h1>{liberal ? '자유당' : '파시스트'} 승리</h1>
+        <h1>{liberal ? $t('results.liberalWin') : $t('results.fascistWin')}</h1>
         <p>
           {game.reason === 'elected'
-            ? '히틀러가 수상에 당선됐습니다'
+            ? $t('results.elected')
             : game.reason === 'executed'
-              ? '히틀러가 처형됐습니다'
-              : game.winner && policies[game.winner] + ' ' + game.policies[game.winner] + '개 시행'}
+              ? $t('results.executed')
+              : game.winner &&
+                (liberal
+                  ? $t('results.liberalPolicies', { count: game.policies.liberal })
+                  : $t('results.fascistPolicies', { count: game.policies.fascist }))}
         </p>
       </div>
     </div>
   {/if}
   {#if host}
     <button class="primary" disabled={$busy} onclick={() => send({ type: 'reset' })}>
-      대기실로 돌아가기<Icon name="lucide:arrow-right" />
+      {$t('results.back')}<Icon name="lucide:arrow-right" />
     </button>
   {:else}
-    <p class="muted text-center text-sm">방장이 대기실로 돌아가면 함께 이동해요</p>
+    <p class="muted text-center text-sm">{$t('results.wait')}</p>
   {/if}
 </div>
 

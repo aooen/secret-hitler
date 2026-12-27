@@ -245,7 +245,7 @@ test('public investigation requires consent and persists for all without reveali
       first('j')
       elect('b')
       pass('fascist')
-      expect(() => send('j', { type: 'power', target })).toThrow('공개')
+      expect(() => send('j', { type: 'power', target })).toThrow('error.publicInvestigation')
       expect(view().publicInvestigations).toEqual([])
       send('j', { type: 'power', target, confirmed: true })
       const party = target === 'a' ? 'liberal' : 'fascist'
