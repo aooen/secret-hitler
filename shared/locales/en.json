@@ -270,7 +270,7 @@
   "session.check": "Please check your choice at the table.",
   "session.closed": "The host closed the room.",
   "session.left": "You left the waiting room.",
-  "session.loading": "Checking the table",
+  "session.reconnecting": "Reconnecting…",
   "session.returned": "The game ended. You’re back in the waiting room.",
   "table.cancel": "Cancel",
   "table.choose": "Choose · {target}",

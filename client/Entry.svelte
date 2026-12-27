@@ -3,7 +3,7 @@
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
-  import { busy, send } from './session'
+  import { busy, covered, send } from './session'
   let { initialName }: { initialName: string } = $props()
   let name = $state(untrack(() => initialName))
   let credits = $state(false)
@@ -63,7 +63,7 @@
           required
         />
       </div>
-      <button type="submit" disabled={$busy} class="primary mt-3.5">
+      <button type="submit" disabled={$busy || $covered} class="primary mt-3.5">
         {$t('entry.enter')}
         <Icon name="lucide:arrow-right" size={22} />
       </button>

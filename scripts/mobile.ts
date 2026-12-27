@@ -99,7 +99,26 @@ try {
     assert(res.ok(), await res.text())
   }
 
+  // Hold the first poll to prove that typing doesn't depend on an API round trip.
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const stateUrl = url + '/api/state'
+  await page.route(stateUrl, async (route) => {
+    await held
+    await route.fallback()
+  })
   await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await page.locator('#name').fill('입력 중')
+  assert.equal(await page.locator('.cover').count(), 0)
+  assert(await page.locator('button[type=submit]').isDisabled())
+  release()
+  await page.unroute(stateUrl)
+  await page.waitForFunction(
+    () => !document.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled,
+  )
+  assert.equal(await page.locator('#name').inputValue(), '입력 중')
   assert.equal(page.url(), url + '/')
   const language = page.locator('.language select')
   assert.equal(await language.inputValue(), 'ko')
@@ -246,7 +265,15 @@ try {
   await drag(button('찬성'))
   await page.getByText('투표 완료', { exact: false }).waitFor()
   await context.setOffline(true)
-  await page.locator('.cover').waitFor()
+  await page.locator('.reconnecting').waitFor()
+  assert.equal(await seats.count(), 16)
+  assert(await seats.first().isVisible())
+  assert.equal(await page.locator('.cover').count(), 0)
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+    window.dispatchEvent(new PageTransitionEvent('pageshow'))
+  })
+  assert(await seats.first().isVisible())
   await Promise.all(
     bots.map(async (token) => {
       const { revision } = await tool('get_state', { token })
