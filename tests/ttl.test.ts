@@ -47,6 +47,93 @@ function register(name: string) {
   return token
 }
 
+// The poll clock runs just after the session SELECT. Commit on another connection
+// at that point to make the first WAL snapshot stale without timing a worker.
+function duringPoll(commit: () => void, poll: (reader: Store) => void) {
+  let pending = false
+  const reader = new Store(file, () => {
+    if (pending) {
+      pending = false
+      commit()
+    }
+    return now
+  })
+  try {
+    pending = true
+    poll(reader)
+    expect(pending).toBe(false)
+  } finally {
+    reader.close()
+  }
+}
+
+test('browser and AI polls stay read-only until the minute boundary, including 204s', () => {
+  const host = register('Ada')
+  const bot = store.startAI('Bot').token
+  const room = store.submit(host, {
+    key: crypto.randomUUID(),
+    action: { type: 'create', name: 'Club' },
+  }).room!
+  const db = new Database(file)
+  try {
+    const activity = () => db.query('SELECT lastSeen FROM players ORDER BY isAI').values().flat()
+    const start = now
+    now += 59_999
+    db.transaction(() => {
+      expect(store.read(host, room.id, room.version).state).toBeNull()
+      expect(store.readAI(bot).me.name).toBe('Bot')
+      expect(store.read().newToken).toBeString()
+    }).immediate()
+    expect(activity()).toEqual([start, start])
+
+    now++
+    duringPoll(
+      () => db.exec("UPDATE players SET name = 'Bot2' WHERE isAI = 1"),
+      (reader) => expect(reader.read(host, room.id, room.version).state).toBeNull(),
+    )
+    expect(activity()).toEqual([now, start])
+    duringPoll(
+      () => db.exec("UPDATE players SET name = 'Bot3' WHERE isAI = 1"),
+      (reader) => expect(reader.readAI(bot).me.name).toBe('Bot3'),
+    )
+    expect(activity()).toEqual([now, now])
+  } finally {
+    db.close()
+  }
+})
+
+test('competing browser and AI polls persist each expired deadline only once', () => {
+  const host = register('Ada')
+  const { id } = store.submit(host, {
+    key: crypto.randomUUID(),
+    action: { type: 'create', name: 'Club' },
+  }).room!
+  const bots = ['A', 'B', 'C', 'D'].map((name) => store.startAI(name).token)
+  for (const token of bots) {
+    store.submit(token, { key: crypto.randomUUID(), action: { type: 'join', id } }, 'mcp')
+  }
+  const { version } = store.read(host).state!.room!
+  const countdown = store.submit(host, {
+    key: crypto.randomUUID(),
+    roomId: id,
+    version,
+    action: { type: 'start' },
+  }).room!
+
+  now += 3000
+  duringPoll(
+    () => expect(store.readAI(bots[0]).room!.game!.phase).toBe('reveal'),
+    (reader) =>
+      expect(reader.read(host, id, countdown.version).state!.room!.version).toBe(countdown.version + 1),
+  )
+  now += 7000
+  duringPoll(
+    () => expect(store.read(host).state!.room!.game!.phase).toBe('first'),
+    (reader) => expect(reader.readAI(bots[0]).room!.version).toBe(countdown.version + 2),
+  )
+  expect(store.read(host, id, countdown.version + 2).state).toBeNull()
+})
+
 test('anonymous polls are stateless until a valid name is committed', async () => {
   const app = createApp(store)
   for (let i = 0; i < 20; i++) {

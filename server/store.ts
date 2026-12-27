@@ -37,6 +37,7 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const stale = 'error.stale'
 const invalidToken = 'error.aiToken'
 const day = 86_400_000
+const activityInterval = 60_000
 
 // New visitors can poll without allocating a row. Only a server-issued cookie can
 // register a name. After registration, the stored token hash survives restarts.
@@ -226,20 +227,18 @@ export class Store {
       .immediate()
   }
 
-  private member(token?: string, channel: 'browser' | 'mcp' = 'browser'): Member | null {
+  private member(token: string | undefined, channel: 'browser' | 'mcp') {
     if (!token) return null
     const row = this.db
       .query<PlayerRow & { roomId: string | null; lastSeen: number }, [string, number]>(
         'SELECT id, name, roomId, isAI, lastSeen FROM players WHERE tokenHash = ? AND isAI = ?',
       )
       .get(sha256(token), Number(channel === 'mcp'))
-    if (!row) return null
-    // Include unchanged (204) polls, but avoid a WAL write on every refresh.
-    const now = this.clock()
-    if (now - row.lastSeen >= 60_000) {
-      this.db.query('UPDATE players SET lastSeen = ? WHERE id = ?').run(now, row.id)
-    }
-    return { ...player(row), roomId: row.roomId }
+    return row && { ...player(row), roomId: row.roomId, lastSeen: row.lastSeen }
+  }
+
+  private touch(id: string, now: number) {
+    this.db.query('UPDATE players SET lastSeen = ? WHERE id = ?').run(now, id)
   }
 
   startAI(name: string) {
@@ -251,17 +250,13 @@ export class Store {
         this.db
           .query('INSERT INTO players(id, tokenHash, name, isAI, lastSeen) VALUES (?, ?, ?, 1, ?)')
           .run(me.id, sha256(token), me.name, now)
-        return { token, state: this.snapshot(me, now)! }
+        return { token, state: this.snapshot(me, now, null)! }
       })
       .immediate()
   }
 
   readAI(token: string) {
-    return this.db.transaction(() => {
-      const me = this.member(token, 'mcp')
-      check(me, invalidToken, 401)
-      return this.snapshot(me, this.clock())!
-    })()
+    return this.poll(token, 'mcp').state!
   }
 
   endAI(token: string) {
@@ -291,19 +286,23 @@ export class Store {
       .immediate()
   }
 
-  private load(id: string, now: number): Room {
+  private getRoom(id: string): Room {
     const row = this.db.query<RoomRow, [string]>('SELECT * FROM rooms WHERE id = ?').get(id)
     check(row, 'error.closed', 409)
     const players = this.db
       .query<PlayerRow, [string]>('SELECT id, name, isAI FROM players WHERE roomId = ? ORDER BY seat')
       .all(id)
       .map(player)
-    const room: Room = {
+    return {
       ...row,
       players,
       game: row.game ? restoreGame(row.game) : null,
       modes: { ...defaultModes, ...(row.modes && JSON.parse(row.modes)) },
     }
+  }
+
+  private load(id: string, now: number): Room {
+    const room = this.getRoom(id)
     // Deadlines live in SQLite, so a sleeping table or process restart cannot stall a phase.
     if (room.game && advance(room.game, now)) this.save(room)
     return room
@@ -346,10 +345,15 @@ export class Store {
       }))
   }
 
-  private snapshot(member: Member, now: number, roomId?: string, version?: number): Snapshot | null {
+  private snapshot(
+    member: Member,
+    now: number,
+    room: Room | null,
+    roomId?: string,
+    version?: number,
+  ): Snapshot | null {
     const me = { id: member.id, name: member.name, isAI: !!member.isAI }
-    if (!member.roomId) return { me, now, room: null, rooms: this.list() }
-    const room = this.load(member.roomId, now)
+    if (!room) return { me, now, room: null, rooms: this.list() }
     const privateReport =
       room.game?.auditor === me.id && room.game.auditReports.at(-1)?.round === room.game.round
     if (room.id === roomId && room.version === version && !privateReport) return null
@@ -373,17 +377,35 @@ export class Store {
   }
 
   read(token?: string, roomId?: string, version?: number) {
-    return this.db.transaction(() => {
+    return this.poll(token, 'browser', roomId, version)
+  }
+
+  private poll(token: string | undefined, channel: 'browser' | 'mcp', roomId?: string, version?: number) {
+    const attempt = this.db.transaction((writable: boolean) => {
+      const member = this.member(token, channel)
       const now = this.clock()
-      let member = this.member(token)
-      let newToken: string | undefined
       if (!member) {
+        check(channel === 'browser', invalidToken, 401)
         const id = guestId(token, now)
-        member = { id: id ?? randomUUID(), name: '', roomId: null }
-        if (!id) newToken = guestToken(member.id, now)
+        const guest = { id: id ?? randomUUID(), name: '', roomId: null }
+        const newToken = id ? undefined : guestToken(guest.id, now)
+        return { newToken, state: this.snapshot(guest, now, null) }
       }
-      return { newToken, state: this.snapshot(member, now, roomId, version) }
-    })()
+
+      const refresh = now - member.lastSeen >= activityInterval
+      const room = member.roomId ? this.getRoom(member.roomId) : null
+      const advanced = room?.game && advance(room.game, now)
+      if (refresh || advanced) {
+        if (!writable) return null
+        if (refresh) this.touch(member.id, now)
+        if (advanced) this.save(room)
+      }
+      return { newToken: undefined, state: this.snapshot(member, now, room, roomId, version) }
+    })
+
+    // Release the WAL snapshot before taking the write lock. Recheck both conditions
+    // against fresh rows, even when the resulting response will be a 204.
+    return attempt.deferred(false) ?? attempt.immediate(true)!
   }
 
   submit(token: string | undefined, input: unknown, channel: 'browser' | 'mcp' = 'browser'): Snapshot {
@@ -400,10 +422,11 @@ export class Store {
             this.db
               .query('INSERT INTO players(id, tokenHash, lastSeen) VALUES (?, ?, ?)')
               .run(id, sha256(token), now)
-            member = { id, name: '', roomId: null }
+            member = { id, name: '', roomId: null, isAI: false, lastSeen: now }
           }
         }
         check(member, channel === 'mcp' ? invalidToken : 'error.session', 401)
+        if (now - member.lastSeen >= activityInterval) this.touch(member.id, now)
         const digest = sha256(JSON.stringify(body))
         const receipt = this.db
           .query<{ digest: string }, [string, string]>(
@@ -418,7 +441,8 @@ export class Store {
             .query('INSERT INTO receipts(player, key, digest, createdAt) VALUES (?, ?, ?, ?)')
             .run(member.id, body.key, digest, now)
         }
-        return this.snapshot(this.member(token, channel)!, now)!
+        const current = this.member(token, channel)!
+        return this.snapshot(current, now, current.roomId ? this.load(current.roomId, now) : null)!
       })
       .immediate()
   }
