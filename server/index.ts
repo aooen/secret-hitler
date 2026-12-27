@@ -120,7 +120,7 @@ if (import.meta.main) {
   const base = normalizeBasePath(process.env.BASE_PATH)
   const app = createApp(store, base)
   store.cleanup()
-  setInterval(
+  const cleanupTimer = setInterval(
     () => {
       try {
         store.cleanup()
@@ -135,5 +135,18 @@ if (import.meta.main) {
     port: Number(process.env.PORT || 3000),
     fetch: app.fetch,
   })
+  let closing = false
+  async function shutdown() {
+    if (closing) return
+    closing = true
+    clearInterval(cleanupTimer)
+    try {
+      await server.stop()
+    } finally {
+      store.close()
+    }
+  }
+  process.once('SIGINT', shutdown)
+  process.once('SIGTERM', shutdown)
   console.log(`Listening on ${new URL(base + '/', server.url)}`)
 }
