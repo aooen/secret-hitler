@@ -11,6 +11,7 @@ services:
       BASE_PATH: '${BASE_PATH:-/}'
       PORT: '${PORT:-3000}'
       DATA_DIR: /data
+      BIND_ADDRESS: 0.0.0.0
       MCP_ENABLED: '${MCP_ENABLED:-false}'
       MCP_API_KEY: '${MCP_API_KEY:-}'
     ports:

@@ -27,7 +27,7 @@ docker compose up -d --build --wait
 | `BASE_PATH`             | URL의 경로만 입력합니다. 루트는 `/`, 중첩 경로는 `/games/hitler`처럼 설정하세요. 문서 링크가 올바르게 작동하려면 빌드할 때와 실행할 때 값이 같아야 합니다.              |
 | `PUBLIC_DEFAULT_LOCALE` | 저장된 언어 설정이 없고 브라우저가 선호하는 언어를 지원하지 않을 때 사용합니다. 기본값은 `en`입니다. `PUBLIC_*` 값은 브라우저에 노출될 수 있으니 비밀 키를 넣지 마세요. |
 | `PORT`                  | 기본값은 `3000`입니다. Compose에서 호스트와 컨테이너에 같은 포트를 사용합니다.                                                                                          |
-| `BIND_ADDRESS`          | 기본값은 `127.0.0.1`이며 Compose에서 포트를 공개할 호스트 주소입니다. Bun을 직접 실행하면 `0.0.0.0`으로 수신합니다.                                                     |
+| `BIND_ADDRESS`          | 기본값은 `127.0.0.1`입니다. Bun을 직접 실행하면 서버의 수신 주소로, Compose에서는 호스트에 공개할 주소로 쓰입니다. 컨테이너 내부는 `0.0.0.0`으로 수신합니다.            |
 | `DATA_DIR`              | 로컬 Bun은 기본적으로 `./data`에 SQLite 파일을 보관합니다. Compose는 `table-data` 볼륨을 `/data`에 연결합니다.                                                          |
 
 `BASE_PATH`나 공개 빌드 변수를 바꾸면 `docker compose up -d --build --wait`로 다시 빌드하세요. 실행 환경만 변경했다면 `docker compose up -d --wait`를 사용합니다. 같은 설치를 중지하거나 다시 시작할 때는 `docker compose stop`과 `docker compose start`를 사용하세요.

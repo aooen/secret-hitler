@@ -27,7 +27,7 @@ Check the game at `http://127.0.0.1:3000/hitler/`, the docs at `/hitler/docs/` a
 | `BASE_PATH`             | Supply a path only. Use `/` for the root or a nested path like `/games/hitler`. Keep it identical at build time and runtime so the documentation links resolve.                |
 | `PUBLIC_DEFAULT_LOCALE` | Fallback if neither a saved choice nor a supported browser language is available. Defaults to `en`. The browser bundle can expose `PUBLIC_*` values. Keep secrets out of them. |
 | `PORT`                  | Defaults to `3000`. Compose uses the same port on the host and inside the container.                                                                                           |
-| `BIND_ADDRESS`          | Compose publishes the port on this host address, defaulting to `127.0.0.1`. Running Bun directly always listens on `0.0.0.0`.                                                  |
+| `BIND_ADDRESS`          | Defaults to `127.0.0.1`. Controls the listening address for local Bun and the published host address for Compose. The container listens internally on `0.0.0.0`.               |
 | `DATA_DIR`              | Stores SQLite data in `./data` with local Bun. Compose mounts the `table-data` volume at `/data`.                                                                              |
 
 Rebuild with `docker compose up -d --build --wait` after changing `BASE_PATH` or a public build variable. For runtime-only changes use `docker compose up -d --wait`. Use `docker compose stop` and `docker compose start` to pause and resume the same installation.

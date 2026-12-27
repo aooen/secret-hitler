@@ -131,7 +131,7 @@ if (import.meta.main) {
     60 * 60 * 1000,
   ).unref()
   const server = Bun.serve({
-    hostname: '0.0.0.0',
+    hostname: process.env.BIND_ADDRESS?.trim() || '127.0.0.1',
     port: Number(process.env.PORT || 3000),
     fetch: app.fetch,
   })

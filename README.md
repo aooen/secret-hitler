@@ -24,7 +24,7 @@ bun start
 
 Open [the game](http://127.0.0.1:3000/) or [the local docs](http://127.0.0.1:3000/docs/). Enter a name and create a room. You can explore the waiting room alone. Starting a game takes at least five players.
 
-The Bun server listens on all IPv4 interfaces. Use a trusted LAN and share your computer’s address, for example `http://192.168.1.10:3000/`. Tabs in one browser profile share a seat. Use different devices or profiles for different players.
+To invite phones on a trusted LAN, copy [.env.example](.env.example) to `.env`, set `BIND_ADDRESS=0.0.0.0` and restart the server. Share your computer's LAN address, for example `http://192.168.1.10:3000/`. Tabs in one browser profile share a seat. Use different devices or profiles for different players.
 
 ## At the table
 

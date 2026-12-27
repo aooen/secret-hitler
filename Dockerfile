@@ -19,7 +19,7 @@ RUN bun run build
 FROM oven/bun:1.4.5
 WORKDIR /app
 ARG PUBLIC_DEFAULT_LOCALE=en
-ENV PUBLIC_DEFAULT_LOCALE=$PUBLIC_DEFAULT_LOCALE BASE_PATH=/ PORT=3000 DATA_DIR=/data NODE_ENV=production
+ENV PUBLIC_DEFAULT_LOCALE=$PUBLIC_DEFAULT_LOCALE BIND_ADDRESS=0.0.0.0 BASE_PATH=/ PORT=3000 DATA_DIR=/data NODE_ENV=production
 COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile && mkdir /data && chown bun:bun /data
 COPY --from=build /app/dist dist

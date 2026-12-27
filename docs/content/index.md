@@ -20,6 +20,8 @@ Leave the terminal open. On the same computer, open [the game](http://127.0.0.1:
 
 ## Invite other players
 
+By default only the host computer can connect. To play on a trusted local network, copy `.env.example` to `.env` if needed, set `BIND_ADDRESS=0.0.0.0` and restart the server.
+
 Connect phones to the same trusted network and share the computer’s LAN address, for example `http://192.168.1.10:3000/`. On a phone, `127.0.0.1` points to the phone itself. Each player should use their own device or browser profile because tabs share a seat.
 
 ## Next steps
