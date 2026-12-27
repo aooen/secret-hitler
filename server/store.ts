@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Modes, Player, RequestBody, RoomInfo, Snapshot } from '../shared/types'
 import { defaultModes } from '../shared/modes'
 import { act, advance, newGame, restoreGame, stopGame, viewGame, type Game } from './game'
@@ -36,6 +36,24 @@ function check(
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const stale = 'error.stale'
 const invalidToken = 'error.aiToken'
+const day = 86_400_000
+
+// New visitors can poll without allocating a row. Only a server-issued cookie can
+// register a name. After registration, the stored token hash survives restarts.
+const guestKey = randomBytes(32)
+const signGuest = (payload: string) => createHmac('sha256', guestKey).update(payload).digest('base64url')
+
+function guestToken(id: string, now: number) {
+  const payload = Buffer.from(`${now}:${id}`).toString('base64url')
+  return payload + '.' + signGuest(payload)
+}
+
+function guestId(token: string | undefined, now: number) {
+  const match = token && /^([\w-]+)\.([\w-]{43})$/.exec(token)
+  if (!match || !timingSafeEqual(Buffer.from(match[2]), Buffer.from(signGuest(match[1])))) return
+  const [issued, id] = Buffer.from(match[1], 'base64url').toString().split(':')
+  if (Number(issued) > now - day) return id
+}
 
 function player(row: PlayerRow): Player {
   return { id: row.id, name: row.name, isAI: !!row.isAI }
@@ -149,13 +167,13 @@ export class Store {
       );
       CREATE TABLE IF NOT EXISTS players (
         id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
-        isAI INTEGER NOT NULL DEFAULT 0,
+        isAI INTEGER NOT NULL DEFAULT 0, lastSeen INTEGER NOT NULL,
         roomId TEXT REFERENCES rooms(id) ON DELETE SET NULL, seat INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS room_seats ON players(roomId, seat);
       CREATE TABLE IF NOT EXISTS receipts (
         player TEXT NOT NULL REFERENCES players(id), key TEXT NOT NULL, digest TEXT NOT NULL,
-        PRIMARY KEY (player, key)
+        createdAt INTEGER NOT NULL, PRIMARY KEY (player, key)
       ) WITHOUT ROWID;
     `)
     // Older databases contain only browser sessions. Preserve their seats and games.
@@ -165,20 +183,63 @@ export class Store {
     if (!this.db.query("SELECT 1 FROM pragma_table_info('rooms') WHERE name='modes'").get()) {
       this.db.exec('ALTER TABLE rooms ADD COLUMN modes TEXT')
     }
+    // Give legacy rows a full retention window starting at the first upgrade.
+    this.db
+      .transaction(() => {
+        const now = this.clock()
+        for (const [table, column] of [
+          ['players', 'lastSeen'],
+          ['receipts', 'createdAt'],
+        ]) {
+          if (this.db.query('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table, column)) continue
+          this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`)
+          this.db.query(`UPDATE ${table} SET ${column} = ?`).run(now)
+        }
+        this.db.exec(`
+        CREATE INDEX IF NOT EXISTS idle_sessions ON players(lastSeen) WHERE roomId IS NULL;
+        CREATE INDEX IF NOT EXISTS receipt_age ON receipts(createdAt);
+      `)
+      })
+      .immediate()
   }
 
   close() {
     this.db.close()
   }
 
+  cleanup() {
+    const now = this.clock()
+    this.db
+      .transaction(() => {
+        // Guest polling cannot keep an abandoned room open. ON DELETE SET NULL
+        // releases every seat together, without removing players from a live game.
+        this.db
+          .query(
+            `DELETE FROM rooms WHERE NOT EXISTS (
+        SELECT 1 FROM players WHERE id = rooms.hostId AND roomId = rooms.id AND lastSeen > ?
+      )`,
+          )
+          .run(now - day)
+        this.db.query('DELETE FROM receipts WHERE createdAt <= ?').run(now - day)
+        this.db.query('DELETE FROM players WHERE roomId IS NULL AND lastSeen <= ?').run(now - 30 * day)
+      })
+      .immediate()
+  }
+
   private member(token?: string, channel: 'browser' | 'mcp' = 'browser'): Member | null {
     if (!token) return null
     const row = this.db
-      .query<PlayerRow & { roomId: string | null }, [string, number]>(
-        'SELECT id, name, roomId, isAI FROM players WHERE tokenHash = ? AND isAI = ?',
+      .query<PlayerRow & { roomId: string | null; lastSeen: number }, [string, number]>(
+        'SELECT id, name, roomId, isAI, lastSeen FROM players WHERE tokenHash = ? AND isAI = ?',
       )
       .get(sha256(token), Number(channel === 'mcp'))
-    return row ? { ...player(row), roomId: row.roomId } : null
+    if (!row) return null
+    // Include unchanged (204) polls, but avoid a WAL write on every refresh.
+    const now = this.clock()
+    if (now - row.lastSeen >= 60_000) {
+      this.db.query('UPDATE players SET lastSeen = ? WHERE id = ?').run(now, row.id)
+    }
+    return { ...player(row), roomId: row.roomId }
   }
 
   startAI(name: string) {
@@ -186,10 +247,11 @@ export class Store {
     const me: Member = { id: randomUUID(), name: cleanName(name, 8), isAI: true, roomId: null }
     return this.db
       .transaction(() => {
+        const now = this.clock()
         this.db
-          .query('INSERT INTO players(id, tokenHash, name, isAI) VALUES (?, ?, ?, 1)')
-          .run(me.id, sha256(token), me.name)
-        return { token, state: this.snapshot(me, this.clock())! }
+          .query('INSERT INTO players(id, tokenHash, name, isAI, lastSeen) VALUES (?, ?, ?, 1, ?)')
+          .run(me.id, sha256(token), me.name, now)
+        return { token, state: this.snapshot(me, now)! }
       })
       .immediate()
   }
@@ -203,7 +265,7 @@ export class Store {
   }
 
   endAI(token: string) {
-    // Only an explicit end_session revokes a seat. An HTTP disconnect has no effect.
+    // An HTTP disconnect alone has no effect.
     return this.db
       .transaction(() => {
         const me = this.member(token, 'mcp')
@@ -312,14 +374,15 @@ export class Store {
 
   read(token?: string, roomId?: string, version?: number) {
     return this.db.transaction(() => {
+      const now = this.clock()
       let member = this.member(token)
       let newToken: string | undefined
       if (!member) {
-        newToken = randomBytes(32).toString('hex')
-        member = { id: randomUUID(), name: '', roomId: null }
-        this.db.query('INSERT INTO players(id, tokenHash) VALUES (?, ?)').run(member.id, sha256(newToken))
+        const id = guestId(token, now)
+        member = { id: id ?? randomUUID(), name: '', roomId: null }
+        if (!id) newToken = guestToken(member.id, now)
       }
-      return { newToken, state: this.snapshot(member, this.clock(), roomId, version) }
+      return { newToken, state: this.snapshot(member, now, roomId, version) }
     })()
   }
 
@@ -329,9 +392,18 @@ export class Store {
     // On a lost response, return the current private view without replaying a historical hand.
     return this.db
       .transaction(() => {
-        const member = this.member(token, channel)
-        check(member, channel === 'mcp' ? invalidToken : 'error.session', 401)
         const now = this.clock()
+        let member = this.member(token, channel)
+        if (!member && token && channel === 'browser' && body.action.type === 'name') {
+          const id = guestId(token, now)
+          if (id) {
+            this.db
+              .query('INSERT INTO players(id, tokenHash, lastSeen) VALUES (?, ?, ?)')
+              .run(id, sha256(token), now)
+            member = { id, name: '', roomId: null }
+          }
+        }
+        check(member, channel === 'mcp' ? invalidToken : 'error.session', 401)
         const digest = sha256(JSON.stringify(body))
         const receipt = this.db
           .query<{ digest: string }, [string, string]>(
@@ -343,8 +415,8 @@ export class Store {
         } else {
           this.apply(member, body, now)
           this.db
-            .query('INSERT INTO receipts(player, key, digest) VALUES (?, ?, ?)')
-            .run(member.id, body.key, digest)
+            .query('INSERT INTO receipts(player, key, digest, createdAt) VALUES (?, ?, ?, ?)')
+            .run(member.id, body.key, digest, now)
         }
         return this.snapshot(this.member(token, channel)!, now)!
       })

@@ -119,6 +119,17 @@ if (import.meta.main) {
   const store = new Store(join(dir, 'table.sqlite'))
   const base = normalizeBasePath(process.env.BASE_PATH)
   const app = createApp(store, base)
+  store.cleanup()
+  setInterval(
+    () => {
+      try {
+        store.cleanup()
+      } catch (error) {
+        console.error('Session cleanup failed', error)
+      }
+    },
+    60 * 60 * 1000,
+  ).unref()
   const server = Bun.serve({
     hostname: '0.0.0.0',
     port: Number(process.env.PORT || 3000),

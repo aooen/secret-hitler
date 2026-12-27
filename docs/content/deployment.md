@@ -67,3 +67,7 @@ To take the game to an offline network, run `docker save -o secret-hitler.tar se
 Use a single server instance per SQLite volume. Deleting the volume removes all rooms, seats, roles and session credentials. The app assumes a trusted group. Rooms have no accounts or passwords, and the server and database administrators can read the complete game state. Restrict access at the proxy for private gatherings.
 
 Each action, deck update, room change and request receipt is committed together. If a response is lost, the client retries with the same key. The server checks the room version, game and phase before applying a delayed action.
+
+## Retention
+
+Cleanup runs on startup and hourly. Rooms close after 24 hours without a poll or action from their human or AI host, even if guests keep polling. The server retains request receipts for 24 hours and removes unseated browser and AI sessions after 30 days of inactivity. Visiting the name screen alone creates no player row. On the first upgrade existing records receive a full retention period.
