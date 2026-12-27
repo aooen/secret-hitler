@@ -38,9 +38,9 @@ To invite phones on a trusted LAN, copy [.env.example](.env.example) to `.env`, 
 
 The host can combine these options in the waiting room. All are off by default and stay fixed for the duration of a game.
 
-- **“Secret” Hitler.** Hitler appears as an ordinary Fascist to the entire team, including Hitler. Everyone on that team sees their allies even at larger tables. The usual election and execution wins still apply. Actual roles appear at the end.
+- **“Secret” Hitler.** Hitler appears as an ordinary Fascist to the entire team, including Hitler. In other words, Hitler's identity stays hidden from everyone during the game. Even in 7+ player games, Hitler sees their fellow Fascists just like any other Fascist. The usual election and execution wins still apply. Actual roles appear at the end.
 - **Public Liberal.** Loyalty investigations reveal party membership to everyone. Hitler appears as a Fascist. Past results stay in the player list.
-- **Secret Ballot.** Each voter sees their own choice during voting. Only the totals are announced, and individual votes stay private after the game.
+- **Secret Ballot.** Only the Yes/No totals are announced after each vote, without revealing who voted which way. Individual votes stay private even after the game ends.
 - **Audit Office.** One Liberal secretly becomes the Auditor. During discussion, the living Auditor can inspect one discard from either official, once per government and twice per game. Their own governments and automatic policies are excluded.
 - **Parliamentary Inquiry.** After a government enacts a policy, every living player privately decides whether to request an inquiry. All requesters are named together. If at least one fifth of living players agree, everyone learns the party counts in the president's original hand. Only two successful inquiries are allowed per game.
 - **Presidential Countersignature.** The chancellor must sign off on investigations, special elections and executions. They can refuse once per government. The refusal is public, but only the officials know the rejected target. The president must choose someone else.
@@ -63,11 +63,11 @@ With standard settings and seven or more players, Hitler cannot see their allies
 
 ## Languages and artwork
 
-Choose a language on the name screen. A saved choice takes priority in that browser for this deployment path. Otherwise, the app uses a supported language from `Accept-Language`, then `PUBLIC_DEFAULT_LOCALE` (default `en`). Set it in `.env` before building. Never put secrets in `PUBLIC_*` variables.
+Choose a language on the name screen. A saved choice takes priority in that browser for this deployment path. Otherwise, the app uses a supported language from `Accept-Language`, then `PUBLIC_DEFAULT_LOCALE` (default `en`). Set it in `.env` before building.
 
 To add a language, copy [shared/locales/en.json](shared/locales/en.json) to a new locale file such as `shared/locales/fr.json`. Translate the values, set `language` to the language's own name, keep the keys and placeholders such as `{name}` intact, then run `bun run build`.
 
-The English logo and policy cards come from the [original Print & Play PDF](https://www.secrethitler.com/assets/Secret_Hitler_Print_and_Play.pdf), with colors adapted to match the web interface. Both languages share the artwork that carries no localized text. The [original game assets](https://www.secrethitler.com/) are bundled in [public/art](public/art/), so the server can run without the PDF.
+The English logo and policy cards come from the [original Print & Play PDF](https://www.secrethitler.com/assets/Secret_Hitler_Print_and_Play.pdf), with colors adapted to match the web interface. Both languages share the artwork that carries no localized text.
 
 ## Hosting and reconnecting
 
@@ -81,13 +81,13 @@ See [Deploy on a domain](https://ro.me.kr/hitler/docs/deployment/) for Docker Co
 
 `bun run dev` builds the frontend once and watches the server. Rebuild after client changes. Close older tabs and reopen the app to pick up a new service worker.
 
-| Command                | Purpose                                                                                                                            |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `bun lint` / `bun fmt` | Check the code and apply formatting                                                                                                |
-| `bun run check`        | Run Svelte and TypeScript diagnostics                                                                                              |
-| `bun run test`         | Check the API, MCP sessions, visibility rules and randomized 5–16 player games                                                     |
-| `bun run test:table`   | Exercise concurrent votes, retries and server restarts with 13 independent HTTP sessions                                           |
-| `bun run test:mobile`  | Check touch controls, small screens and reconnection with a temporary database in Chrome. Set `CHROME_CHANNEL=msedge` to use Edge. |
+| Command                        | Purpose                                                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run lint` / `bun run fmt` | Check the code and apply formatting                                                                                                |
+| `bun run check`                | Run Svelte and TypeScript diagnostics                                                                                              |
+| `bun run test`                 | Check the API, MCP sessions, visibility rules and randomized 5–16 player games                                                     |
+| `bun run test:table`           | Exercise concurrent votes, retries and server restarts with 13 independent HTTP sessions                                           |
+| `bun run test:mobile`          | Check touch controls, small screens and reconnection with a temporary database in Chrome. Set `CHROME_CHANNEL=msedge` to use Edge. |
 
 ## License and credits
 
