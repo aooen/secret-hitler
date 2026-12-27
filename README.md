@@ -1,6 +1,6 @@
 # Secret Hitler
 
-[한국어](README.ko.md) · [Documentation](https://ro.me.kr/hitler/docs)
+[한국어](README.ko.md) · [Documentation](https://ro.me.kr/hitler/docs) · [Development prompts](PROMPTS.md)
 
 Play a game of hidden roles and political bluffing around one table. Each player uses their phone to check a secret role, vote and choose policies. One computer hosts the game for the group.
 

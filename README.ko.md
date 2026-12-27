@@ -1,6 +1,6 @@
 # 시크릿 히틀러
 
-[English](README.md) · [한국어 문서](https://ro.me.kr/hitler/docs/ko/)
+[English](README.md) · [한국어 문서](https://ro.me.kr/hitler/docs/ko/) · [개발 프롬프트](PROMPTS.ko.md)
 
 한 테이블에 모여 서로의 정체를 추리하는 게임입니다. 컴퓨터 한 대에서 서버를 실행하고, 각자 휴대폰으로 비밀 역할을 확인하고 투표하거나 정책을 고릅니다.
 
