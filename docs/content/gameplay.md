@@ -26,9 +26,43 @@ A failed vote advances the election tracker. After five Fascist policies, the Ch
 
 At three steps, the top policy is enacted automatically without granting a presidential power. Enacting a policy resets the tracker.
 
-## Optional rules
+## Balance modes
 
-The host can combine balance modes in the waiting room. Read each mode’s description before starting. All are off by default and cannot change during play.
+The host can combine any of these modes in the waiting room. All are off by default. Settings are locked once the game starts.
+
+### “Secret” Hitler
+
+Everyone on the Fascist team sees themselves and their teammates as ordinary Fascists. Even Hitler doesn't know who Hitler is. The usual victory conditions for electing or executing Hitler still apply. The game reveals everyone's true role at the end.
+
+### Public Liberal
+
+When the President investigates a player, everyone immediately sees the player's name and party. Hitler appears as a Fascist. You can review the results in the player list.
+
+### Secret Ballot
+
+After each election, everyone sees only the Yes and No totals. Individual votes stay private even after the game ends.
+
+### Audit Office
+
+One Liberal secretly becomes the Auditor. During discussion, the living Auditor can open **My role** and choose the President or Chancellor to privately inspect the card that official discarded.
+
+The Auditor can inspect one discard per government, up to twice per game. They cannot audit a government they served in or a round when a policy passed automatically.
+
+### Parliamentary Inquiry
+
+During discussion after a policy passes, each living player privately chooses whether to request an inquiry. Once everyone responds, the game reveals who requested it. If at least one fifth of the living players request an inquiry, everyone sees how many Liberal and Fascist policies the President drew in the original hand of three.
+
+For example, with seven living players, two requests are enough. Only two inquiries can succeed per game. Failed requests don't count toward that limit. Players cannot request an inquiry after an automatic enactment.
+
+### Presidential Countersignature
+
+The Chancellor must sign off on the President's choice of target for an investigation, special election or execution. The Chancellor can refuse once per government. Everyone learns of the refusal, but only the two officials know the rejected target. The President must choose someone else, and the Chancellor must approve the second choice.
+
+### Sealed Minutes
+
+Immediately after a policy passes, the President privately reports the composition of their three cards and the Chancellor does the same for their two cards. Both may lie. Once both submit, the game reveals their claims together and flags any contradiction between the claims and the enacted policy.
+
+For example, if the President claims to have drawn no Liberal policies and the Chancellor claims to have received one, the game flags a contradiction without identifying who lied. Skip the minutes when a policy passes automatically or ends the game.
 
 ## Host controls
 
